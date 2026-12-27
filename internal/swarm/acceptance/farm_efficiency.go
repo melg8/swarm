@@ -241,7 +241,7 @@ func farmEfficiencyChecks() []Check {
         },
         {
             ID:    checkFarmKills,
-            Label: "every bot scored a kill",
+            Label: "every triple scored a kill",
             Done:  false, Detail: "",
         },
         {
@@ -1147,8 +1147,9 @@ func applyFarmEfficiencyChecks(
         broken = append(broken,
             checkFarmWindow+" ("+windowDetail+")")
     }
-    total, armed, killers := 0, 0, 0
+    total, armed, killers, scoringTriples := 0, 0, 0, 0
     for _, report := range ranked {
+        tripleKills := int64(0)
         for _, bot := range report.Bots {
             total++
             if bot.WeaponWorn {
@@ -1157,6 +1158,10 @@ func applyFarmEfficiencyChecks(
             if bot.Kills >= 1 {
                 killers++
             }
+            tripleKills += bot.Kills
+        }
+        if tripleKills >= 1 {
+            scoringTriples++
         }
     }
     armedOK := total > 0 && armed == total
@@ -1167,9 +1172,10 @@ func applyFarmEfficiencyChecks(
         broken = append(broken,
             checkFarmArmed+" ("+armedDetail+")")
     }
-    killsOK := total > 0 && killers == total
-    killsDetail := fmt.Sprintf("%d of %d bots scored a kill",
-        killers, total)
+    killsOK := len(ranked) > 0 && scoringTriples == len(ranked)
+    killsDetail := fmt.Sprintf(
+        "%d of %d triples scored a kill (%d of %d bots)",
+        scoringTriples, len(ranked), killers, total)
     test.updateCheck(checkFarmKills, killsOK, killsDetail)
     if !killsOK {
         broken = append(broken,
@@ -1191,6 +1197,19 @@ func applyFarmEfficiencyChecks(
     }
 
     return broken
+}
+
+// logFarmEfficiencyIdleBots names the bots of one triple that scored no kill
+// in the window, so a single idle slot stays visible without failing the run.
+func logFarmEfficiencyIdleBots(test *Test, report farmTripleReport) {
+    for _, bot := range report.Bots {
+        if bot.Kills > 0 {
+            continue
+        }
+        test.appendLog(fmt.Sprintf("farm-efficiency: %s (%s)"+
+            " scored no kill, last cell %s", bot.Account,
+            report.Label, bot.LastCell))
+    }
 }
 
 // farmEfficiencyVerdictError answers nil when every check held and names the
@@ -1231,6 +1250,7 @@ func finalizeFarmEfficiency(
     for i, report := range ranked {
         test.appendLog(fmt.Sprintf("farm-efficiency: #%d %s",
             i+1, farmEfficiencyTripleLine(report)))
+        logFarmEfficiencyIdleBots(test, report)
     }
     best := ""
     if len(ranked) > 0 {

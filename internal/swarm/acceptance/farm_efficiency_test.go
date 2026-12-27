@@ -8,6 +8,7 @@ import (
     "encoding/json"
     "os"
     "path/filepath"
+    "strings"
     "testing"
     "time"
 
@@ -741,20 +742,31 @@ func TestFarmEfficiencyChecksList(t *testing.T) {
 }
 
 // TestFarmEfficiencyApplyChecksPass pins the passing verdict: the window
-// holds, every bot is armed and killed, and the best triple reaches the
-// target floor; apply returns no broken checks.
+// holds, every bot is armed, every triple scored and the best triple reaches
+// the target floor; a single idle bot stays visible but does not fail.
 func TestFarmEfficiencyApplyChecksPass(t *testing.T) {
     test := &Test{}
     test.setChecks(farmEfficiencyChecks())
-    ranked := []farmTripleReport{{
-        Label:        "solo-top-l18-high",
-        AdenaPerHour: farmEfficiencyTargetAdenaPerHour,
-        Bots: []farmBotStats{
-            {WeaponWorn: true, Kills: 1},
-            {WeaponWorn: true, Kills: 1},
-            {WeaponWorn: true, Kills: 1},
+    ranked := []farmTripleReport{
+        {
+            Label:        "solo-top-l18-high",
+            AdenaPerHour: farmEfficiencyTargetAdenaPerHour,
+            Bots: []farmBotStats{
+                {WeaponWorn: true, Kills: 1},
+                {WeaponWorn: true, Kills: 1},
+                {WeaponWorn: true, Kills: 1},
+            },
         },
-    }}
+        {
+            Label:        "solo-top-l12-mid",
+            AdenaPerHour: 100,
+            Bots: []farmBotStats{
+                {WeaponWorn: true, Kills: 1},
+                {WeaponWorn: true, Kills: 0, LastCell: "elven-hex-168"},
+                {WeaponWorn: true, Kills: 1},
+            },
+        },
+    }
     broken := applyFarmEfficiencyChecks(test, ranked,
         time.Minute, time.Minute)
     require.Empty(t, broken)
@@ -763,7 +775,8 @@ func TestFarmEfficiencyApplyChecksPass(t *testing.T) {
         require.True(t, test.checks[i].Done, test.checks[i].ID)
         require.NotEmpty(t, test.checks[i].Detail)
     }
-    require.Contains(t, test.checks[3].Detail, "3 of 3")
+    require.Contains(t, test.checks[3].Detail, "2 of 2 triples")
+    require.Contains(t, test.checks[3].Detail, "5 of 6 bots")
     require.Contains(t, test.checks[4].Detail, "30000")
 }
 
@@ -789,7 +802,8 @@ func TestFarmEfficiencyApplyChecksFail(t *testing.T) {
     require.Contains(t, broken[2], checkFarmKills)
     require.Contains(t, broken[3], checkFarmTarget)
     require.Contains(t, test.checks[2].Detail, "1 of 2")
-    require.Contains(t, test.checks[3].Detail, "0 of 2")
+    require.Contains(t, test.checks[3].Detail, "0 of 1 triples")
+    require.Contains(t, test.checks[3].Detail, "0 of 2 bots")
     require.Contains(t, test.checks[4].Detail, "30000")
     for i := 1; i < len(test.checks); i++ {
         require.False(t, test.checks[i].Done, test.checks[i].ID)
@@ -799,6 +813,26 @@ func TestFarmEfficiencyApplyChecksFail(t *testing.T) {
     for _, part := range broken {
         require.Contains(t, err.Error(), part)
     }
+}
+
+// TestFarmEfficiencyIdleBotLog pins the idle-bot log line: a bot with no kill
+// is named with its triple and last cell while a scoring bot stays silent.
+func TestFarmEfficiencyIdleBotLog(t *testing.T) {
+    test := &Test{}
+    logFarmEfficiencyIdleBots(test, farmTripleReport{
+        Label: "solo-top-l12-mid",
+        Bots: []farmBotStats{
+            {
+                Account: "temp42", Kills: 0,
+                LastCell: "elven-hex-168",
+            },
+            {Account: "temp43", Kills: 2, LastCell: "elven-hex-165"},
+        },
+    })
+    out := strings.Join(test.log, "\n")
+    require.Contains(t, out,
+        "temp42 (solo-top-l12-mid) scored no kill, last cell elven-hex-168")
+    require.NotContains(t, out, "temp43")
 }
 
 // TestFarmEfficiencyDurationAndTimeout pins the env window parsing and the

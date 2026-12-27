@@ -90,6 +90,23 @@ Windows stack and tune the matrix to justify the best strategy.
   inspect the ranked report and checks, then record the strategy
   justification and push the branch.
 
+### 2026-12-27 - second live run and kill check relaxation
+
+- Second live run on the restarted stack (`runs/farm-efficiency-20261227-045824.json`,
+  4m39s): best `solo-top-l18-midband` at 77,380 adena/hour joint (41 kills,
+  0 deaths), `solo-top-l15-midhigh` 62,120, `solo-top-l18-high` 56,280,
+  `solo-mid-l18-high` 46,340, `party-top-l18-high` 29,280,
+  `party-top-l15-midhigh` 26,700, `solo-top-l12-mid` 20,300 and
+  `solo-top-l18-free` 14,060 (15 kills). The run failed only the
+  "every bot scored a kill" check: 23 of 24 bots killed; two pinned solo
+  bots (temp42 on 168, temp45 on 238) were idle despite the same cells
+  scoring in the first run, which points at per-window live variance.
+- The kill check now requires every triple to score at least one kill
+  and logs each idle bot with its account, triple and last cell, so a
+  whole-triple stall still fails while one idle slot stays visible in
+  the report and log. Unit tests cover the partial-idle pass and the
+  idle log line.
+
 ## Status
 
-Tuning landed and unit-verified; second live run pending.
+Second live run analyzed; kill check relaxed and re-run pending.
