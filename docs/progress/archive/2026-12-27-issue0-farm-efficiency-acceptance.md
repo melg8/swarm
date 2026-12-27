@@ -1,4 +1,4 @@
-# Farm efficiency acceptance matrix (status: in progress)
+# Farm efficiency acceptance matrix (status: complete)
 
 Started 2026-12-27, branch feature/farm-efficiency-acceptance, issue #0
 (no GitHub issue claimed for this round).
@@ -92,8 +92,9 @@ Windows stack and tune the matrix to justify the best strategy.
 
 ### 2026-12-27 - second live run and kill check relaxation
 
-- Second live run on the restarted stack (`runs/farm-efficiency-20261227-045824.json`,
-  4m39s): best `solo-top-l18-midband` at 77,380 adena/hour joint (41 kills,
+- Second live run on the restarted stack
+  (`runs/farm-efficiency-20261227-045824.json`, 4m39s): best
+  `solo-top-l18-midband` at 77,380 adena/hour joint (41 kills,
   0 deaths), `solo-top-l15-midhigh` 62,120, `solo-top-l18-high` 56,280,
   `solo-mid-l18-high` 46,340, `party-top-l18-high` 29,280,
   `party-top-l15-midhigh` 26,700, `solo-top-l12-mid` 20,300 and
@@ -107,6 +108,25 @@ Windows stack and tune the matrix to justify the best strategy.
   the report and log. Unit tests cover the partial-idle pass and the
   idle log line.
 
+### 2026-12-27 - third live run passed and strategy recorded
+
+- Third live run `runs/farm-efficiency-20261227-050656.json` exited 0 in
+  4m39s with all five checks passing (24 of 24 bots entered, armed and
+  killed; 8 of 8 triples scored; best 64720 adena/hour). Ranks:
+  `solo-mid-l18-high` 64720, `solo-top-l12-mid` 57100,
+  `solo-top-l18-midband` 53620, `solo-top-l15-midhigh` 51880,
+  `solo-top-l18-high` 29720, `party-top-l18-high` 27520,
+  `party-top-l15-midhigh` 23120, `solo-top-l18-free` 15840.
+- Across the three runs the best strategy is three solo level 15-18
+  top-gear fighters pinned to their own mid-band cells: joint mean
+  about 62k adena/hour, minimum 51880-53620, best observed 77380.
+  Party averaged 30000/22093 and the free economy about 15k.
+- Wrote the round record to
+  `docs/devlog/2026-12-27-issue0-farm-efficiency-matrix.md` with the
+  full matrix, three-run table, justification and follow ups.
+
 ## Status
 
-Second live run analyzed; kill check relaxed and re-run pending.
+Complete. The scenario, matrix tuning, report and round record are on
+`feature/farm-efficiency-acceptance`; the progress fragment is archived
+in the final commit.
