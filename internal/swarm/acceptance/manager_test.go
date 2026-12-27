@@ -66,7 +66,7 @@ func TestDefinitionsAreSane(t *testing.T) {
 }
 
 // TestDefinitionsUseTempAccounts pins the temp account contract: the
-// scenarios own temp1 through temp26 and never collide with the
+// scenarios own temp1 through temp53 and never collide with the
 // -bots fleet accounts (unittest1, unittest2, ...).
 func TestDefinitionsUseTempAccounts(t *testing.T) {
     for _, def := range Definitions() {
@@ -80,7 +80,11 @@ func TestDefinitionsUseTempAccounts(t *testing.T) {
             scrollEscapeAccount,
             archerFleetSlots[0].Account, archerFleetSlots[1].Account,
             archerFleetSlots[2].Account, archerFleetSlots[3].Account,
-            archerFleetSlots[4].Account:
+            archerFleetSlots[4].Account,
+            "temp30", "temp31", "temp32", "temp33", "temp34", "temp35",
+            "temp36", "temp37", "temp38", "temp39", "temp40", "temp41",
+            "temp42", "temp43", "temp44", "temp45", "temp46", "temp47",
+            "temp48", "temp49", "temp50", "temp51", "temp52", "temp53":
         default:
             t.Fatalf("scenario %s owns the unexpected account %s",
                 def.ID, def.Account)

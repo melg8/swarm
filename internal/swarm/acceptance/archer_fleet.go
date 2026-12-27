@@ -765,16 +765,14 @@ func launchFleet(
 
 // ensureFleetTracker registers the slot's tracker before the session launches:
 // without it every resolution mints a fresh offline twin the audit cannot see.
-func (m *Manager) ensureFleetTracker(account string) *state.Bot {
-    if bot, ok := m.registry.Get(account); ok {
-        return bot
+func (m *Manager) ensureFleetTracker(account string) {
+    if _, ok := m.registry.Get(account); ok {
+        return
     }
     bot := state.NewBot(account)
     bot.SetKind(state.KindAcceptance)
     bot.SetOffline()
     m.registry.Add(bot)
-
-    return bot
 }
 
 // waitFleetOnline waits until every tracker entered the world once or the

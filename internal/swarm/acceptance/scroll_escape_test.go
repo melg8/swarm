@@ -18,21 +18,21 @@ import (
 // respawn ring.
 
 // TestScrollEscapeDefinition pins the scenario registration: the
-// scroll round owns the head of the web UI list, temp26 and the five
-// minute bound.
+// scroll round sits right behind the farm efficiency matrix, owns
+// temp26 and the five minute bound.
 func TestScrollEscapeDefinition(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    require.Equal(t, scrollEscapeScenarioID, defs[0].ID,
-        "the scroll escape scenario owns the head of the list")
-    require.Equal(t, scrollEscapeAccount, defs[0].Account)
-    require.Equal(t, scrollEscapeTimeout, defs[0].Timeout)
-    require.NotNil(t, defs[0].Scenario)
+    require.Equal(t, scrollEscapeScenarioID, defs[1].ID,
+        "the scroll escape scenario follows the farm efficiency matrix")
+    require.Equal(t, scrollEscapeAccount, defs[1].Account)
+    require.Equal(t, scrollEscapeTimeout, defs[1].Timeout)
+    require.NotNil(t, defs[1].Scenario)
     for _, needle := range []string{
         "45496 44544 -3704", "level 15", "Scroll of Escape",
         "skill 2013", "skill0000", "town respawn ring",
     } {
-        require.Contains(t, defs[0].Description, needle)
+        require.Contains(t, defs[1].Description, needle)
     }
 }
 

@@ -93,15 +93,37 @@ const villageEscapeTimeout = 5 * time.Minute
 const fullDressTimeout = 5 * time.Minute
 
 // Definitions returns the acceptance scenario list the web UI serves: the
-// scroll escape, the city shopping errand, the world entry burst of the auto
-// equipment, the village escape of the refused-click dump, the farm readiness
-// round, plus the in-process mirrors of the two e2e harnesses
-// (tools/mobius_e2e.sh and tools/proxy_e2e.sh), so the whole suite runs from
-// one place.
+// farm efficiency matrix, the scroll escape, the city shopping errand, the
+// world entry burst of the auto equipment, the village escape of the
+// refused-click dump, the farm readiness round, plus the in-process mirrors
+// of the two e2e harnesses (tools/mobius_e2e.sh and tools/proxy_e2e.sh), so
+// the whole suite runs from one place.
 //
 //nolint:funlen,maintidx // the scenario registry is one linear table by design
 func Definitions() []TestDef {
     return []TestDef{
+        {
+            ID:      farmEfficiencyScenarioID,
+            Title:   "farm efficiency · the 24 bot melee matrix",
+            Account: farmEfficiencyTriples[0].Accounts[0],
+            Timeout: farmEfficiencyTimeout(),
+            Description: "Start: 24 melee elven fighters (temp30 " +
+                "through temp53) reset as eight triples at levels " +
+                "18, 15 and 12 with top and mid gear kits. Flow: " +
+                "the matrix compares party and solo play, pinned " +
+                "and free cells and the level bands; every pinned " +
+                "triple takes three disjoint cells of the elven " +
+                "registry, party triples share one cell, and the " +
+                "free triple wakes at the elven village creation " +
+                "point. The 24 sessions launch staggered, farm the " +
+                "shared window (SWARM_FARM_EFFICIENCY_MINUTES, " +
+                "default 3.0 minutes) and write the ranked JSON " +
+                "report under runs/. Pass: all 24 bots enter the " +
+                "world, hold the window, wear their melee weapon " +
+                "and score a kill, and the best triple reaches " +
+                "the 30000 adena/hour floor.",
+            Scenario: farmEfficiencyScenario,
+        },
         {
             ID:      scrollEscapeScenarioID,
             Title:   "scroll escape · the town teleport",
