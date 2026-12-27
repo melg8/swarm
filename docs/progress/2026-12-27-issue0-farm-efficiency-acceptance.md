@@ -61,6 +61,35 @@ Windows stack and tune the matrix to justify the best strategy.
 - Next: review the diff, then run the live `farm-efficiency` scenario on the
   Windows stack and tune the matrix to justify the best strategy.
 
+### 2026-12-27 - first live run and matrix tuning
+
+- Committed the implementation as `25f487a4 add farm efficiency acceptance
+  matrix`. The live scenario ran in about 4m40s under the 10 minute budget;
+  report `runs/farm-efficiency-20261227-043744.json` ranked
+  `solo-top-l15-midhigh` first at 72,840 adena/hour joint (44 kills, 0
+  deaths), `solo-top-l18-high` second at 66,940, solo mid gear 57,000,
+  midband 55,040, lvl12 33,940, party lvl18 33,200, party lvl15 16,460.
+- The free triple failed the kills check (0 kills, all three bots walked
+  171-179 seconds and visited no cell): spawning at the elven village let
+  the free economy pick lvl11 single-mob cells while the shared pin
+  occupancy steered the high cells away. Tuning: stage the free triple at
+  the neutral point (28000,48479) outside every cell polygon so it picks
+  its own cells near the ground; unit test pins the point outside every
+  elven polygon.
+- Observed 7 town restock trips (588-1102 adena, five interrupted by mobs)
+  because the kits carried no healing potions while `potionRestockFloor`
+  is 8 and shopping plans once adena exceeds 100. Tuning: add a 40 potion
+  stack (item 1060) to both kits (13 rows total) so no restock trip fires
+  mid-window.
+- Verification after tuning: `go build ./...`,
+  `go test ./internal/swarm/acceptance/... -count=1`,
+  `golangci-lint run ./internal/swarm/acceptance/...` (0 issues),
+  `task fmt:check`, `task lint:new` pass.
+- Next: commit the tuning, re-run the live scenario on the Windows stack
+  (ports checked with netstat: 127.0.0.3:2106, :7777, :3306 listening),
+  inspect the ranked report and checks, then record the strategy
+  justification and push the branch.
+
 ## Status
 
-Implementation complete and unit-tested; live run pending.
+Tuning landed and unit-verified; second live run pending.

@@ -114,8 +114,9 @@ func Definitions() []TestDef {
                 "and free cells and the level bands; every pinned " +
                 "triple takes three disjoint cells of the elven " +
                 "registry, party triples share one cell, and the " +
-                "free triple wakes at the elven village creation " +
-                "point. The 24 sessions launch staggered, farm the " +
+                "free triple wakes at the neutral elven hunting-" +
+                "ground staging point. The 24 sessions launch " +
+                "staggered, farm the " +
                 "shared window (SWARM_FARM_EFFICIENCY_MINUTES, " +
                 "default 3.0 minutes) and write the ranked JSON " +
                 "report under runs/. Pass: all 24 bots enter the " +

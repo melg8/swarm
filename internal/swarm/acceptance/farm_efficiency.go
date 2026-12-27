@@ -48,8 +48,20 @@ const (
     // farmEfficiencyGearTop and farmEfficiencyGearMid name the two kits.
     farmEfficiencyGearTop = "top"
     farmEfficiencyGearMid = "mid"
-    // farmEfficiencyKitRows is the injected wearables count per kit.
-    farmEfficiencyKitRows = 12
+    // farmEfficiencyKitRows is the injected kit row count: twelve
+    // wearables plus one healing potion stack.
+    farmEfficiencyKitRows = 13
+    // farmEfficiencyPotionID is the lesser healing potion (1060) the
+    // elven grocery merchant sells.
+    farmEfficiencyPotionID = int32(1060)
+    // farmEfficiencyPotionCount keeps the carried stock above the restock
+    // floor so the shopping planner never plans a town trip mid-window.
+    farmEfficiencyPotionCount = int32(40)
+    // farmEfficiencyFreeSpotX and Y are the neutral elven hunting-ground
+    // staging point outside every cell polygon: the free economy picks its
+    // own cells without spending the window walking from town.
+    farmEfficiencyFreeSpotX = int32(28000)
+    farmEfficiencyFreeSpotY = int32(48479)
     // farmEfficiencyCellOffset is the party follower offset from the focus.
     farmEfficiencyCellOffset = int32(120)
     // farmEfficiencyL18PartyCell is the shared cell of the level 18 party.
@@ -81,7 +93,8 @@ type farmEfficiencyTriple struct {
 
 // farmEfficiencyTriples is the exact matrix order: eight triples covering the
 // high, mid-high and mid bands at levels 18, 15 and 12. Party triples repeat
-// their one cell for all three slots; the free triple spawns in the village.
+// their one cell for all three slots; the free triple stages in the hunting
+// grounds and picks its cells itself.
 var farmEfficiencyTriples = []farmEfficiencyTriple{
     {
         Label: "solo-top-l18-high", Level: 18,
@@ -149,9 +162,10 @@ var farmEfficiencyTriples = []farmEfficiencyTriple{
     },
 }
 
-// farmEfficiencyTopKit is the 12 row top melee kit: God's Blade, Dragon
-// Shield, the Dragon armor set, two earrings, two rings and a necklace.
-// Rings ride as two separate rows because C1 jewelry is not stackable.
+// farmEfficiencyTopKit is the top melee kit: God's Blade, Dragon Shield,
+// the Dragon armor set, two earrings, two rings, a necklace and the healing
+// potion stack. Rings ride as two separate rows because C1 jewelry is not
+// stackable.
 var farmEfficiencyTopKit = []ResetItem{
     {ItemID: 82, Count: 1},   // God's Blade (rhand)
     {ItemID: 634, Count: 1},  // Dragon Shield (lhand)
@@ -165,11 +179,12 @@ var farmEfficiencyTopKit = []ResetItem{
     {ItemID: 889, Count: 1},  // Ring of Aurakyria
     {ItemID: 889, Count: 1},  // Ring of Aurakyria
     {ItemID: 920, Count: 1},  // Dragon Necklace
+    {ItemID: farmEfficiencyPotionID, Count: farmEfficiencyPotionCount},
 }
 
-// farmEfficiencyMidKit is the 12 row mid melee kit: Samurai Longsword,
-// Square Shield, the Mithril armor set, two earrings, two rings and a
-// necklace. The duplicate jewelry rides as separate rows.
+// farmEfficiencyMidKit is the mid melee kit: Samurai Longsword, Square
+// Shield, the Mithril armor set, two earrings, two rings, a necklace and
+// the healing potion stack. The duplicate jewelry rides as separate rows.
 var farmEfficiencyMidKit = []ResetItem{
     {ItemID: 135, Count: 1}, // Samurai Longsword (rhand)
     {ItemID: 630, Count: 1}, // Square Shield (lhand)
@@ -183,6 +198,7 @@ var farmEfficiencyMidKit = []ResetItem{
     {ItemID: 882, Count: 1}, // Mithril Ring
     {ItemID: 882, Count: 1}, // Mithril Ring
     {ItemID: 908, Count: 1}, // Necklace of Wisdom
+    {ItemID: farmEfficiencyPotionID, Count: farmEfficiencyPotionCount},
 }
 
 // farmEfficiencyDuration reads SWARM_FARM_EFFICIENCY_MINUTES: a positive
@@ -259,31 +275,58 @@ func farmEfficiencyCellIndex() map[string]huntdata.Cell {
     return index
 }
 
-// validateFarmEfficiencyKit checks one gear kit: exactly the twelve wearable
-// rows, one weapon in the right hand, one shield in the left hand, no adena
-// and no consumable.
+// validateFarmEfficiencyKit checks one gear kit: twelve wearables plus one
+// healing potion stack, one weapon in the right hand, one shield in the
+// left hand and no adena.
 func validateFarmEfficiencyKit(gear string, kit []ResetItem) error {
     if len(kit) != farmEfficiencyKitRows {
         return fmt.Errorf("%s kit holds %d rows, want %d", gear,
             len(kit), farmEfficiencyKitRows)
     }
-    weapons, shields := 0, 0
+    weapons, shields, potions, err := farmEfficiencyKitHands(gear, kit)
+    if err != nil {
+        return err
+    }
+    if weapons != 1 || shields != 1 {
+        return fmt.Errorf("%s kit has %d weapons and %d shields, want 1/1",
+            gear, weapons, shields)
+    }
+    if potions != 1 {
+        return fmt.Errorf("%s kit has %d potion stacks, want 1",
+            gear, potions)
+    }
+
+    return nil
+}
+
+// farmEfficiencyKitHands validates every kit row and counts the hand gear
+// and the potion stack.
+func farmEfficiencyKitHands(gear string, kit []ResetItem) (
+    weapons, shields, potions int, err error,
+) {
     for _, item := range kit {
         if item.Count <= 0 {
-            return fmt.Errorf("%s kit item %d has a non-positive count",
+            return 0, 0, 0, fmt.Errorf(
+                "%s kit item %d has a non-positive count",
                 gear, item.ItemID)
         }
         if item.ItemID == adenaItemID {
-            return fmt.Errorf("%s kit must not inject adena", gear)
+            return 0, 0, 0, fmt.Errorf("%s kit must not inject adena",
+                gear)
+        }
+        if item.ItemID == farmEfficiencyPotionID {
+            potions++
+
+            continue
         }
         stats, ok := npcdata.ItemGearStats(item.ItemID)
         if !ok {
-            return fmt.Errorf("%s kit item %d has no gear stats",
+            return 0, 0, 0, fmt.Errorf("%s kit item %d has no gear stats",
                 gear, item.ItemID)
         }
         if stats.Type == "" || stats.BodyPart == "" {
-            return fmt.Errorf("%s kit item %d is not wearable",
-                gear, item.ItemID)
+            return 0, 0, 0, fmt.Errorf(
+                "%s kit item %d is not wearable", gear, item.ItemID)
         }
         if stats.Type == "Weapon" && stats.BodyPart == "rhand" {
             weapons++
@@ -292,12 +335,8 @@ func validateFarmEfficiencyKit(gear string, kit []ResetItem) error {
             shields++
         }
     }
-    if weapons != 1 || shields != 1 {
-        return fmt.Errorf("%s kit has %d weapons and %d shields, want 1/1",
-            gear, weapons, shields)
-    }
 
-    return nil
+    return weapons, shields, potions, nil
 }
 
 // validateFarmEfficiencyTriples checks the matrix: unique labels and accounts,
@@ -444,7 +483,7 @@ type farmEfficiencySlot struct {
 
 // farmEfficiencySlots resolves the three spawn positions of one triple: solo
 // slots wake on their cell focus, party followers shift +120 on X and Y, and
-// the free triple wakes at the elven village creation point.
+// the free triple wakes at the neutral elven hunting-ground staging point.
 func farmEfficiencySlots(
     triple farmEfficiencyTriple, engine *pathfind.Engine,
 ) ([]farmEfficiencySlot, error) {
@@ -454,9 +493,10 @@ func farmEfficiencySlots(
             slots = append(slots, farmEfficiencySlot{
                 Account: triple.Accounts[i],
                 Cell:    "",
-                X:       elvenSpawnX,
-                Y:       elvenSpawnY,
-                Z:       elvenSpawnZ,
+                X:       farmEfficiencyFreeSpotX,
+                Y:       farmEfficiencyFreeSpotY,
+                Z: fleetSpawnZ(engine, farmEfficiencyFreeSpotX,
+                    farmEfficiencyFreeSpotY),
             })
         }
 

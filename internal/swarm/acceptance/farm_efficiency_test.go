@@ -238,8 +238,9 @@ func TestFarmEfficiencyValidationErrors(t *testing.T) {
         []farmEfficiencyTriple{base, shared}), "shares pinned cell")
 }
 
-// TestFarmEfficiencyKits pins both gear kits: twelve rows, one right hand
-// weapon, one left hand shield, no adena and the expected jewelry rows.
+// TestFarmEfficiencyKits pins both gear kits: twelve wearables plus the
+// potion stack, one right hand weapon, one left hand shield, no adena and
+// the expected jewelry rows.
 func TestFarmEfficiencyKits(t *testing.T) {
     for _, gear := range []string{
         farmEfficiencyGearTop, farmEfficiencyGearMid,
@@ -248,11 +249,18 @@ func TestFarmEfficiencyKits(t *testing.T) {
         require.Len(t, kit, farmEfficiencyKitRows)
         require.NoError(t, validateFarmEfficiencyKit(gear, kit))
         for _, item := range kit {
-            require.Equal(t, int32(1), item.Count)
+            require.Positive(t, item.Count)
             require.NotEqual(t, adenaItemID, item.ItemID)
+            if item.ItemID == farmEfficiencyPotionID {
+                require.Equal(t, farmEfficiencyPotionCount, item.Count)
+
+                continue
+            }
+            require.Equal(t, int32(1), item.Count)
             _, ok := npcdata.ItemGearStats(item.ItemID)
             require.True(t, ok)
         }
+        require.Equal(t, farmEfficiencyPotionID, kit[12].ItemID)
         copied := farmEfficiencyKit(gear)
         copied[0].ItemID = 1
         require.NotEqual(t, int32(1), farmEfficiencyKit(gear)[0].ItemID,
@@ -307,11 +315,17 @@ func TestFarmEfficiencyKitValidationRejects(t *testing.T) {
     unknown[0].ItemID = 999999
     require.ErrorContains(t, validateFarmEfficiencyKit(top, unknown),
         "no gear stats")
+
+    noPotion := farmEfficiencyKit(top)
+    noPotion[12].ItemID = 920
+    require.ErrorContains(t, validateFarmEfficiencyKit(top, noPotion),
+        "0 potion stacks")
 }
 
 // TestFarmEfficiencySlots pins the slot geometry: the free triple wakes at
-// the elven village creation point, pinned solo slots wake on their cell
-// focus and party followers shift +120 on X and Y around the same cell.
+// the neutral elven hunting-ground staging point, pinned solo slots wake on
+// their cell focus and party followers shift +120 on X and Y around the same
+// cell.
 func TestFarmEfficiencySlots(t *testing.T) {
     free, err := farmEfficiencySlots(
         farmEfficiencyTriples[6], nil)
@@ -321,9 +335,9 @@ func TestFarmEfficiencySlots(t *testing.T) {
         require.Equal(t, farmEfficiencyTriples[6].Accounts[i],
             slot.Account)
         require.Empty(t, slot.Cell)
-        require.Equal(t, int32(elvenSpawnX), slot.X)
-        require.Equal(t, int32(elvenSpawnY), slot.Y)
-        require.Equal(t, int32(elvenSpawnZ), slot.Z)
+        require.Equal(t, farmEfficiencyFreeSpotX, slot.X)
+        require.Equal(t, farmEfficiencyFreeSpotY, slot.Y)
+        require.Equal(t, fleetSpawnZ(nil, slot.X, slot.Y), slot.Z)
     }
 
     cells := farmEfficiencyCellIndex()
@@ -361,6 +375,23 @@ func TestFarmEfficiencySlots(t *testing.T) {
     }
     _, err = farmEfficiencySlots(bad, nil)
     require.ErrorContains(t, err, "unknown cell")
+}
+
+// TestFarmEfficiencyFreeSpotOutsideCells pins the staging point: it lies
+// outside every elven cell polygon so the free picker does not resume a cell
+// as a ground standing hold would.
+func TestFarmEfficiencyFreeSpotOutsideCells(t *testing.T) {
+    cells := huntdata.ElvenHuntingCells()
+    require.NotEmpty(t, cells)
+    for _, cell := range cells {
+        zone := cell.TargetZone()
+        require.NotNil(t, zone)
+        require.NotEmpty(t, zone.Vertices, "cell %s has no polygon",
+            cell.ID)
+        require.False(t, zone.Contains(farmEfficiencyFreeSpotX,
+            farmEfficiencyFreeSpotY),
+            "free spot lies inside cell %s", cell.ID)
+    }
 }
 
 // TestFarmEfficiencyReset pins the injected start state: the triple level
