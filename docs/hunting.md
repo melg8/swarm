@@ -2414,6 +2414,30 @@ or the farm climbs back over the trigger within the hour and the next
 cycle repeats. The measured night run cycled one bot between 17 and 16
 twelve times before the floor.
 
+A pinned cell holds its character even at high level: the pin keeps the
+character on the ground through the free economy, and a configured
+`farmLevel` (`SetFarmLevel`, wired from the launch config in
+`docs/launch_config.md`) makes the pinned character delevel to that
+exact level. The pinned trigger fires when `level - farmLevel >= 2`
+(`delevelDropMin`), bypassing the median-gap gate, and the pinned
+character ignores higher-ground relocation (`delevelHasHigherGround` is
+false while pinned): it walks to the guards and returns to the same
+pin until the configured farm level is reached. An outleveled pin whose
+median sits at or below `level + cellMaxLevelSlack` stays eligible for
+this hold; a pin whose median sits above that ceiling stays ineligible
+and clears into the free economy. Unpinned loops keep the median-based
+trigger and the relocation rule.
+
+The pinned trigger fires from any position, not only while the
+character stands on the cell: the login at a guard post starts the
+deleveling at once without waiting for the farm walk. The guard walk
+owns the guard approach: when a planned segment ends off the guard post
+(a partial corridor or a pocket exit far from the guard), the loop
+clears the finished segment and re-plans the walk from the standing
+cell instead of raw-clicking toward the guard spawn. A re-plan from the
+same cell, or past the re-path budget, aborts the deleveling with its
+escalating wait and returns to the farm spot.
+
 The level gap rules of the drop calculation
 (`NpcTemplate.calculateGroupDrops`) set the farming window: item drops
 slide from 100 percent at mob level + 5 to 10 percent at + 10 and

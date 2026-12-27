@@ -94,6 +94,8 @@ func runFleet(cfg config) {
         botCfg.charName = plan[i].Account
         botCfg.botType = plan[i].Type
         botCfg.kite = plan[i].Kite
+        botCfg.pinnedCell = plan[i].Cell
+        botCfg.farmLevel = plan[i].FarmLevel
         wg.Add(1)
         go func(c config, t *state.Bot) {
             defer wg.Done()

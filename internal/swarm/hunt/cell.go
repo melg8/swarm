@@ -119,6 +119,23 @@ func cellEligible(cell Cell, level int32) bool {
     return false
 }
 
+// cellPinnedEligible reports whether a pinned cell may hold the character at
+// the given level: the normal window plus an outleveled pin whose median sits
+// at or below level+cellMaxLevelSlack. The held pin lets the character farm
+// and delevel; a pin whose median sits above the engage ceiling stays
+// ineligible.
+func cellPinnedEligible(cell Cell, level int32) bool {
+    if cellEligible(cell, level) {
+        return true
+    }
+    median := cellMedianLevel(cell)
+    if median <= 0 {
+        return false
+    }
+
+    return median <= level+cellMaxLevelSlack
+}
+
 // cellMedianLevel returns the count weighted median mob level of the
 // cell: the delevel trigger measures the character level against
 // exactly this gap (MedianZoneMobLevel observes the live spawns of

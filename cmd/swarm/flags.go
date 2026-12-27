@@ -102,6 +102,16 @@ type config struct {
     // the tuned profile switch by config, not by rebuild. The fleet goroutine
     // and the single bot path set it from their plan slot.
     kite *botKiteSpec
+    // pinnedCell is the per-plan cell lock (the "cell" field of the bot spec):
+    // empty leaves the free cell economy, a set id pins the loop to that
+    // cell. The fleet goroutine and the single bot path set it from their
+    // plan slot.
+    pinnedCell string
+    // farmLevel is the per-plan farm level (the "farmLevel" field of the bot
+    // spec): zero keeps the default delevel target, a positive value sets the
+    // pinned delevel target. The fleet goroutine and the single bot path set
+    // it from their plan slot.
+    farmLevel int32
     // acceptanceRun selects the headless acceptance test mode: no fleet
     // supervisor, just the acceptance manager and the requested scenario.
     // "list" prints the available ids, "all" runs every scenario in order, a
@@ -189,6 +199,8 @@ func parseFlags() config {
         botPlans:          nil,
         botType:           "",
         kite:              nil,
+        pinnedCell:        "",
+        farmLevel:         0,
         acceptanceRun:     "",
         sessionDir:        "",
         acceptanceLogDir:  "",

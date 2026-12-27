@@ -59,6 +59,7 @@ mode they select.
     "proxyGame": "127.0.0.1:7778,127.0.0.2:7778",
     "proxyLog": "proxy.log",
     "sessionDir": "logs",
+    "solo": false,
     "bots": [
         { "type": "fighter", "count": 3 },
         { "type": "archer", "count": 3 }
@@ -81,7 +82,8 @@ mode they select.
 | `proxyGame` | `-proxy-game` | comma separated proxy game listen addresses |
 | `proxyLog` | `-proxy-log` | the proxy connection log file |
 | `sessionDir` | `-session-dir` | session journal directory, empty disables the journal |
-| `bots` | `-bots` | the fleet composition: an array of `{type, count, kite}` entries (the optional `kite` section tunes the archer kite fight, see below) |
+| `solo` | - | disables group play (an empty party file) unless `-party-config` is passed explicitly |
+| `bots` | `-bots` | the fleet composition: an array of `{type, count, cell, farmLevel, kite}` entries (the optional `kite` section tunes the archer kite fight, see below) |
 
 ## The composition
 
@@ -151,6 +153,28 @@ ask otherwise.
 A config naming an unimplemented type fails validation with the list
 of implemented types in the error, so a config written for a newer
 swarm refuses loudly instead of silently degrading.
+
+### Cell pins and farm level
+
+The optional `cell` field pins one bot spec to a named hunting cell of
+the elven registry (`hunt.ElvenHuntingCells()`): the spec must have
+`count` 1 (a cell pin launches one bot), the id must exist in the
+registry and the same cell cannot repeat across specs. The optional
+`farmLevel` field sets the pinned delevel target (derived farm level):
+it requires a `cell` pin, must not be negative and must be at least 10
+(the Lucky newbie floor below which deaths remove no experience); see
+`docs/hunting.md` for the deleveling semantics.
+
+### The default farm strategy
+
+`configs/farm.json` is the default best strategy from the
+farm-efficiency matrix, and the root `run_default_swarm.bat` launches
+it: three solo elven fighters pinned to `elven-hex-190`,
+`elven-hex-193` and `elven-hex-229` at `farmLevel` 18 with hunting,
+the client proxy and the web UI on `127.0.0.1:8081`. High-level live
+accounts delevel toward farm level 18 while holding their pinned cell;
+the live gear and healing potions stay maintained by the city shopping
+and potion restock trips.
 
 A composition of exactly one bot runs the single bot path (no fleet
 supervisor, no shared web sidebar); anything larger runs the fleet

@@ -189,6 +189,24 @@ func runBot( //nolint:funlen // linear session script
     // mode and only executes the web UI commands (map clicks, equipment drags),
     // so the interface stays interactive in both launch modes.
     loop := hunt.NewLoop(game, tracker)
+    configureHuntLoop(loop, cfg, tracker, engine, mesh, journal)
+    journalWG.Add(1)
+    go func() {
+        defer journalWG.Done()
+        loop.Run(sessionCtx)
+    }()
+
+    return game.Run(sessionCtx, cfg.charName)
+}
+
+// configureHuntLoop applies the per-plan launch settings to the fresh loop:
+// the gear profile, the kite override, the spawn settle, the logger, the party
+// hub, the journal, the navigator, the cell pin and farm level, and the hunt
+// mode.
+func configureHuntLoop(
+    loop *hunt.Loop, cfg config, tracker *state.Bot,
+    engine *pathfind.Engine, mesh *navmesh.Mesh, journal *session.Journal,
+) {
     // The launch bot type seeds the gear profile: an archer typed slot scores
     // the ranged gear (the bow as the weapon milestone, the quiver as the ammo)
     // from its first equip decision. Without a type the melee fighter default
@@ -218,18 +236,17 @@ func runBot( //nolint:funlen // linear session script
     loop.SetParty(cfg.partyHub, cfg.account)
     loop.SetJournal(journal)
     installNavigator(loop, engine, mesh, cfg.hunt)
+    if cfg.pinnedCell != "" {
+        loop.SetCellPin(cfg.pinnedCell)
+    }
+    if cfg.farmLevel > 0 {
+        loop.SetFarmLevel(cfg.farmLevel)
+    }
     if cfg.hunt {
         loop.SetHuntingZoneRegion("elven")
     } else {
         loop.SetAutonomy(false)
     }
-    journalWG.Add(1)
-    go func() {
-        defer journalWG.Done()
-        loop.Run(sessionCtx)
-    }()
-
-    return game.Run(sessionCtx, cfg.charName)
 }
 
 // installNavigator binds the path planning behind the Navigator seam: the

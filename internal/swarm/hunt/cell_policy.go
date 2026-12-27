@@ -189,6 +189,13 @@ func (l *Loop) SetCellPin(cellID string) {
     }
 }
 
+// SetFarmLevel configures the delevel target of a pinned cell: the character
+// holds the pin and delevels to this level. Zero disables the configured
+// target.
+func (l *Loop) SetFarmLevel(level int32) {
+    l.farmLevel = level
+}
+
 func (l *Loop) SetHuntingCellRegion(region string) {
     switch region {
     case regionElven, "":
@@ -290,13 +297,15 @@ func (h *cellHunter) applyPinnedCell(
     if index < 0 {
         l.logger.Printf("Hunt: the pinned cell %s is not "+
             "in the registry, hunting the free economy", h.pin)
+        h.pin = ""
 
         return false
     }
-    if !cellEligible(h.cells[index], level) {
+    if !cellPinnedEligible(h.cells[index], level) {
         l.logger.Printf("Hunt: the pinned cell %s is "+
             "outside the level %d window, hunting the "+
             "free economy", h.pin, level)
+        h.pin = ""
 
         return false
     }
@@ -801,15 +810,17 @@ func (l *Loop) cellNoteDeath(now time.Time, kind string) {
     l.tracker.SetDeathRegression(cell.ID)
     l.logger.Printf("Hunt: %s at the cell %s (heat %.1f)", kind, cell.Name,
         metric.deaths)
-    // The fresh heat crushed the score: re-pick when any eligible
-    // alternative now outranks the ground.
-    current := h.cellScore(h.picked, now)
-    best, bestScore := h.pickGlobal(h.picked, now)
-    if best >= 0 && best != h.picked && bestScore > current {
-        h.foldVisit(h.picked)
-        h.apply(l, best, now)
-        l.logger.Printf("Hunt: regressing from %s to %s after the %s",
-            cell.Name, h.cells[best].Name, kind)
+    if h.pin == "" {
+        // The fresh heat crushed the score: re-pick when any eligible
+        // alternative now outranks the ground.
+        current := h.cellScore(h.picked, now)
+        best, bestScore := h.pickGlobal(h.picked, now)
+        if best >= 0 && best != h.picked && bestScore > current {
+            h.foldVisit(h.picked)
+            h.apply(l, best, now)
+            l.logger.Printf("Hunt: regressing from %s to %s after the %s",
+                cell.Name, h.cells[best].Name, kind)
+        }
     }
     h.publishView(l, now)
 }

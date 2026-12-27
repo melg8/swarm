@@ -29,30 +29,35 @@ import (
 // file", so the matching flag default applies and a minimal file of just the
 // bots array is complete.
 type launchConfig struct {
-    Login      string    `json:"login"`
-    Account    string    `json:"account"`
-    Password   string    `json:"password"`
-    Char       string    `json:"char"`
-    Web        string    `json:"web"`
-    Hunt       bool      `json:"hunt"`
-    Geodata    string    `json:"geodata"`
-    Navmesh    string    `json:"navmesh"`
-    Proxy      bool      `json:"proxy"`
-    ProxyLogin string    `json:"proxyLogin"`
-    ProxyGame  string    `json:"proxyGame"`
-    ProxyLog   string    `json:"proxyLog"`
-    SessionDir string    `json:"sessionDir"`
-    Bots       []botSpec `json:"bots"`
+    Login      string `json:"login"`
+    Account    string `json:"account"`
+    Password   string `json:"password"`
+    Char       string `json:"char"`
+    Web        string `json:"web"`
+    Hunt       bool   `json:"hunt"`
+    Geodata    string `json:"geodata"`
+    Navmesh    string `json:"navmesh"`
+    Proxy      bool   `json:"proxy"`
+    ProxyLogin string `json:"proxyLogin"`
+    ProxyGame  string `json:"proxyGame"`
+    ProxyLog   string `json:"proxyLog"`
+    SessionDir string `json:"sessionDir"`
+    // Solo disables group play unless -party-config is explicitly passed.
+    Solo bool      `json:"solo"`
+    Bots []botSpec `json:"bots"`
 }
 
 // botSpec is one entry of the swarm composition: a bot type and how many bots
 // of it the fleet launches. An empty type is the default fighter, so {"count":
 // 3} reads as three fighters; the optional kite section tunes the archer fight
-// only.
+// only. A cell pins the bot to one named hunting cell and farmLevel sets its
+// pinned delevel target; both require a single-bot spec.
 type botSpec struct {
-    Type  string       `json:"type"`
-    Count int          `json:"count"`
-    Kite  *botKiteSpec `json:"kite"`
+    Type      string       `json:"type"`
+    Count     int          `json:"count"`
+    Cell      string       `json:"cell"`
+    FarmLevel int32        `json:"farmLevel"`
+    Kite      *botKiteSpec `json:"kite"`
 }
 
 // botKiteSpec is the JSON shape of the per-spec kite overrides. The pointers
@@ -100,9 +105,11 @@ func (s *botKiteSpec) toParams() hunt.KiteParams {
 // walks the composition in order: two fighters then two archers over test1 make
 // test1..test4.
 type botPlan struct {
-    Type    string
-    Account string
-    Kite    *botKiteSpec
+    Type      string
+    Account   string
+    Cell      string
+    FarmLevel int32
+    Kite      *botKiteSpec
 }
 
 // botTypeFighter is the melee type: the elven fighter of the hunt loop, the
@@ -142,9 +149,12 @@ func defaultLaunchConfig() launchConfig {
         ProxyGame:  strings.Join(proxy.DefaultGameAddresses(), ","),
         ProxyLog:   defaultProxyLogPath,
         SessionDir: "logs",
+        Solo:       false,
         Bots: []botSpec{
-            {Type: botTypeFighter, Count: 3, Kite: nil},
-            {Type: botTypeArcher, Count: 3, Kite: nil},
+            {Type: botTypeFighter, Count: 3, Cell: "", FarmLevel: 0,
+                Kite: nil},
+            {Type: botTypeArcher, Count: 3, Cell: "", FarmLevel: 0,
+                Kite: nil},
         },
     }
 }
@@ -184,6 +194,7 @@ func (lc launchConfig) validate() error {
             "the bots array is empty - name at least one bot type " +
                 "with its count")
     }
+    pinned := make(map[string]int, len(lc.Bots))
     for i, spec := range lc.Bots {
         typ := spec.Type
         if typ == "" {
@@ -202,9 +213,78 @@ func (lc launchConfig) validate() error {
         if err := validateKiteSpec(i, typ, spec.Kite); err != nil {
             return err
         }
+        if err := validateCellSpec(i, spec, pinned); err != nil {
+            return err
+        }
+        if err := validateFarmLevel(i, spec); err != nil {
+            return err
+        }
     }
 
     return nil
+}
+
+// validateCellSpec checks the optional cell pin of one bot spec: one bot per
+// pinned cell, the cell an elven hunting cell id and no cell pinned twice.
+func validateCellSpec(i int, spec botSpec, pinned map[string]int) error {
+    if spec.Cell == "" {
+        return nil
+    }
+    if spec.Count != 1 {
+        return fmt.Errorf(
+            "bots[%d]: a cell pin launches one bot, the count must be 1, "+
+                "got %d", i, spec.Count)
+    }
+    if !knownElvenCellID(spec.Cell) {
+        return fmt.Errorf(
+            "bots[%d]: unknown cell %q (not an elven hunting cell id)",
+            i, spec.Cell)
+    }
+    if first, duplicate := pinned[spec.Cell]; duplicate {
+        return fmt.Errorf(
+            "bots[%d]: duplicate cell %q, already pinned by bots[%d]",
+            i, spec.Cell, first)
+    }
+    pinned[spec.Cell] = i
+
+    return nil
+}
+
+// validateFarmLevel checks the optional farm level of one bot spec: a negative
+// or sub-10 target refuses, and a target requires a cell pin to hold the bot.
+func validateFarmLevel(i int, spec botSpec) error {
+    if spec.FarmLevel < 0 {
+        return fmt.Errorf(
+            "bots[%d]: farmLevel must not be negative, got %d",
+            i, spec.FarmLevel)
+    }
+    if spec.FarmLevel == 0 {
+        return nil
+    }
+    if spec.Cell == "" {
+        return fmt.Errorf(
+            "bots[%d]: farmLevel %d requires a cell pin",
+            i, spec.FarmLevel)
+    }
+    if spec.FarmLevel < 10 {
+        return fmt.Errorf(
+            "bots[%d]: farmLevel must be at least 10 (the Lucky floor), "+
+                "got %d", i, spec.FarmLevel)
+    }
+
+    return nil
+}
+
+// knownElvenCellID reports whether the id names one cell of the elven
+// hunting registry.
+func knownElvenCellID(cellID string) bool {
+    for _, cell := range hunt.ElvenHuntingCells() {
+        if cell.ID == cellID {
+            return true
+        }
+    }
+
+    return false
 }
 
 // validateKiteSpec checks the optional kite section of one bot spec: an archer
@@ -263,9 +343,11 @@ func (lc launchConfig) expand() []botPlan {
         }
         for range spec.Count {
             plans = append(plans, botPlan{
-                Type:    typ,
-                Account: fleetAccountName(lc.Account, len(plans)),
-                Kite:    spec.Kite,
+                Type:      typ,
+                Account:   fleetAccountName(lc.Account, len(plans)),
+                Cell:      spec.Cell,
+                FarmLevel: spec.FarmLevel,
+                Kite:      spec.Kite,
             })
         }
     }
@@ -301,6 +383,11 @@ func applyLaunchConfig(cfg *config, lc launchConfig,
     explicit map[string]bool,
 ) {
     foldStringFields(cfg, lc, explicit)
+    if lc.Solo && !explicit["party-config"] {
+        // A solo launch disables group play unless -party-config was
+        // passed explicitly; the explicit flag keeps its value.
+        cfg.partyFile = ""
+    }
     if !explicit["hunt"] && lc.Hunt {
         cfg.hunt = true
     }
@@ -383,9 +470,11 @@ func classicFleetPlan(base string, count int) []botPlan {
     plans := make([]botPlan, 0, count)
     for i := range count {
         plans = append(plans, botPlan{
-            Type:    botTypeFighter,
-            Account: fleetAccountName(base, i),
-            Kite:    nil,
+            Type:      botTypeFighter,
+            Account:   fleetAccountName(base, i),
+            Cell:      "",
+            FarmLevel: 0,
+            Kite:      nil,
         })
     }
 

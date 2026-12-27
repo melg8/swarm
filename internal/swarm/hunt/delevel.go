@@ -19,6 +19,7 @@ import (
 
     "github.com/melg8/swarm/internal/swarm/npcdata"
     "github.com/melg8/swarm/internal/swarm/pathfind"
+    "github.com/melg8/swarm/internal/swarm/state"
 )
 
 // Timing and threshold constants of the deleveling.
@@ -122,6 +123,16 @@ func (l *Loop) delevelTriggerMedian() int32 {
     return l.anchoredCellMedian()
 }
 
+// pinnedDelevelTarget returns the configured farm level when the loop holds a
+// pinned cell and the farm level is a valid delevel target: zero disables.
+func (l *Loop) pinnedDelevelTarget() (int32, bool) {
+    if l.cell != nil && l.cell.pin != "" && l.farmLevel >= delevelMinLevel {
+        return l.farmLevel, true
+    }
+
+    return 0, false
+}
+
 // delevelWanted reports whether the character outleveled the hunting ground:
 // the live median below the trigger difference, the static median of the
 // anchored cell as the stable fallback and a hysteresis when both read (the
@@ -137,6 +148,9 @@ func (l *Loop) delevelWanted() bool {
     level := l.tracker.SelfLevel()
     if level < delevelMinLevel {
         return false
+    }
+    if target, ok := l.pinnedDelevelTarget(); ok {
+        return level-target >= delevelDropMin
     }
     median := l.tracker.MedianZoneMobLevel(l.targetZone())
     if median <= 0 {
@@ -167,7 +181,7 @@ func (l *Loop) delevelWanted() bool {
 // ground for; a relocation costs one walk, a delevel costs the walk plus the
 // death and the experience it removes.
 func (l *Loop) delevelHasHigherGround(level int32) bool {
-    if l.cell == nil {
+    if l.cell == nil || l.cell.pin != "" {
         return false
     }
     held := l.anchoredCellMedian()
@@ -207,19 +221,28 @@ func (l *Loop) anchoredCellMedian() int32 {
 }
 
 // startDelevel begins the deleveling: the target level is computed from
-// the median zone mob level and the walk to the nearest guard starts.
-func (l *Loop) startDelevel() {
+// the median zone mob level and the walk to the nearest guard starts. It
+// reports whether the phase left the hunt; a pinned cell triggers from any
+// position and needs no live median.
+func (l *Loop) startDelevel() bool {
+    farmLevel, pinned := l.pinnedDelevelTarget()
     median := l.delevelTriggerMedian()
-    if median <= 0 {
+    if !pinned && median <= 0 {
         // The trigger and the median read race a knownlist that can empty
         // between them: the next tick re-triggers with a fresh read.
-        return
+        return false
     }
     level := l.tracker.SelfLevel()
     target := delevelTargetFor(level, median)
+    if pinned {
+        target = farmLevel
+    }
     l.rememberFarmSpot()
     l.tripStart = l.now()
     l.rePaths = 0
+    l.repathX, l.repathY = 0, 0
+    l.frozenRepaths = 0
+    l.delevelWalkRetries = 0
     l.delevelTarget = target
     l.delevelMedian = median
     l.delevelGuard = 0
@@ -237,9 +260,16 @@ func (l *Loop) startDelevel() {
     l.waypoints = nil
     l.segmentStart = pathfind.Vec3{X: 0, Y: 0, Z: 0}
     l.phase = phaseDelevel
-    l.logf("Hunt: level %d over the level %d mobs (the adena drop "+
-        "shrinks past a gap of %d), deleveling to %d at the town "+
-        "guards", level, median, adenaFullLevelGap, target)
+    if pinned {
+        l.logf("Hunt: level %d held on the pinned ground (farm level %d), "+
+            "deleveling to %d at the town guards", level, farmLevel, target)
+    } else {
+        l.logf("Hunt: level %d over the level %d mobs (the adena drop "+
+            "shrinks past a gap of %d), deleveling to %d at the town "+
+            "guards", level, median, adenaFullLevelGap, target)
+    }
+
+    return true
 }
 
 // delevelAbortWait returns the pause of the next abort: the base scaled by the
@@ -291,7 +321,55 @@ func (l *Loop) tickDelevel() {
     if !l.walkTownWaypoints() {
         return
     }
+    // A finished segment that did not bring the guard into view ended on a
+    // partial corridor or a pocket exit far from the guard post: re-plan from
+    // the standing cell instead of raw-clicking across the map.
+    if l.delevelGuard == 0 || !l.tracker.ObjectAlive(l.delevelGuard) {
+        if _, ok := l.visibleDelevelGuard(); !ok {
+            l.replanDelevelWalk()
+
+            return
+        }
+    }
     l.fightDelevelGuard(l.now())
+}
+
+// visibleDelevelGuard returns the nearest living guard npc in the knownlist
+// range that has not ignored a provocation in this deleveling.
+func (l *Loop) visibleDelevelGuard() (state.AttackTarget, bool) {
+    guard, ok := l.tracker.NearestNpcByTemplates(
+        delevelGuardTemplates(), merchantFindRadius)
+    if !ok || l.delevelTried[guard.Name] {
+        var none state.AttackTarget
+
+        return none, false
+    }
+
+    return guard, true
+}
+
+// replanDelevelWalk clears a finished guard segment that ended off the guard
+// post and plans a fresh walk from the standing cell. A re-plan from the same
+// cell, or more than maxRePaths attempts, aborts the deleveling instead of
+// spinning on a partial corridor or a raw far click.
+func (l *Loop) replanDelevelWalk() {
+    selfX, selfY, _, ok := l.tracker.SelfPosition()
+    if !ok {
+        l.abortDelevel("unknown position at the guard walk end")
+
+        return
+    }
+    l.delevelWalkRetries++
+    if l.delevelWalkRetries > maxRePaths || l.noteRepathCell(selfX, selfY) {
+        l.abortDelevel("the guard walk cannot reach the guard")
+
+        return
+    }
+    l.logf("Hunt: guard walk ended short of the guard, re-pathing (%d of %d)",
+        l.delevelWalkRetries, maxRePaths)
+    l.waypoints = nil
+    l.segmentStart = pathfind.Vec3{X: 0, Y: 0, Z: 0}
+    l.segmentDest = pathfind.Vec3{X: 0, Y: 0, Z: 0}
 }
 
 // planDelevelWalk plans the walk to the nearest guard spawn point.
@@ -357,12 +435,9 @@ func (l *Loop) fightDelevelGuard(now time.Time) {
             ok = false
         }
         if !ok {
-            // The NpcInfo of the guard did not arrive yet (or the nearest
-            // one is a tried guard): keep walking toward the next spawn
-            // point while waiting.
-            if target, found := l.nearestDelevelGuard(); found {
-                l.walkToward(target.X, target.Y, target.Z, now)
-            }
+            // The guard left the knownlist or ignored the provocation: the
+            // next tick re-plans the walk to an untried guard.
+            l.delevelGuard = 0
 
             return
         }

@@ -77,6 +77,9 @@ func (l *Loop) recoverFromDeath() {
         l.noteDelevelDeath()
         l.waypoints = nil
         l.segmentStart = pathfind.Vec3{X: 0, Y: 0, Z: 0}
+        l.delevelWalkRetries = 0
+        l.repathX, l.repathY = 0, 0
+        l.frozenRepaths = 0
     } else {
         if l.autonomous {
             l.phase = phaseEngage

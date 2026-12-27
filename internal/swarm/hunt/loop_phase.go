@@ -213,9 +213,10 @@ func (l *Loop) tickErrands(ctx context.Context) bool {
         l.cellEvaluate(l.now())
     }
     if l.delevelWanted() {
-        l.startDelevel()
-        l.tickDelevel()
-        l.publishWalkPlan()
+        if l.startDelevel() {
+            l.tickDelevel()
+            l.publishWalkPlan()
+        }
 
         return true
     }

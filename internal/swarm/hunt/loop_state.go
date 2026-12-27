@@ -316,6 +316,9 @@ type delevelState struct {
     // delevelAborts counts the consecutive aborted delevelings: each
     // abort escalates the wait, only a finished one resets the streak.
     delevelAborts int
+    // delevelWalkRetries counts the guard walk re-plans after a finished
+    // segment ended off the guard post (a partial corridor or pocket exit).
+    delevelWalkRetries int
 }
 
 // groundState is the hunting ground registry: the zone list, the held
@@ -327,7 +330,10 @@ type groundState struct {
     cell  *cellHunter
     // cellPin is the pending ground lock of SetCellPin: it lands before
     // the registry exists and SetHuntingCells re-applies it.
-    cellPin      string
+    cellPin string
+    // farmLevel is the pinned-cell delevel target (SetFarmLevel), zero
+    // disables the configured target.
+    farmLevel    int32
     zoneRegion   string
     zonePickedID string
     zoneCheckAt  time.Time

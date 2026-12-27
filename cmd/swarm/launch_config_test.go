@@ -277,3 +277,116 @@ func TestCompositionTextRendersThePlan(t *testing.T) {
             {Type: "archer", Account: "c"},
         }))
 }
+
+// TestFarmLaunchConfigLoadsDefaultStrategy pins the shipped
+// configs/farm.json: the default best farm strategy of the root
+// launcher, three solo fighters pinned to their cells at farm level 18.
+func TestFarmLaunchConfigLoadsDefaultStrategy(t *testing.T) {
+    lc, err := loadLaunchConfig(filepath.Join("..", "..",
+        "configs", "farm.json"))
+    require.NoError(t, err)
+    require.True(t, lc.Solo)
+    require.True(t, lc.Hunt)
+    require.True(t, lc.Proxy)
+    require.Equal(t, "127.0.0.3:2106", lc.Login)
+    require.Equal(t, "127.0.0.1:8081", lc.Web)
+    require.Equal(t, "./data/navmesh", lc.Navmesh)
+
+    require.Equal(t, []botPlan{
+        {Type: "fighter", Account: "test1",
+            Cell: "elven-hex-190", FarmLevel: 18},
+        {Type: "fighter", Account: "test2",
+            Cell: "elven-hex-193", FarmLevel: 18},
+        {Type: "fighter", Account: "test3",
+            Cell: "elven-hex-229", FarmLevel: 18},
+    }, lc.expand())
+}
+
+// TestSoloLaunchConfigFoldsIntoPartyFile pins the solo mode: the
+// farm config clears the party file unless -party-config is explicit,
+// including when -bots replaces the composition.
+func TestSoloLaunchConfigFoldsIntoPartyFile(t *testing.T) {
+    lc, err := loadLaunchConfig(filepath.Join("..", "..",
+        "configs", "farm.json"))
+    require.NoError(t, err)
+
+    t.Run("solo clears the default party file", func(t *testing.T) {
+        cfg := config{partyFile: "configs/parties.json"}
+        applyLaunchConfig(&cfg, lc, map[string]bool{})
+        require.Empty(t, cfg.partyFile)
+    })
+
+    t.Run("solo clears the party file with explicit bots",
+        func(t *testing.T) {
+            cfg := config{partyFile: "configs/parties.json"}
+            applyLaunchConfig(&cfg, lc, map[string]bool{"bots": true})
+            require.Empty(t, cfg.partyFile)
+        })
+
+    t.Run("explicit party config keeps its value", func(t *testing.T) {
+        cfg := config{partyFile: "configs/custom_parties.json"}
+        applyLaunchConfig(&cfg, lc,
+            map[string]bool{"party-config": true})
+        require.Equal(t, "configs/custom_parties.json", cfg.partyFile)
+    })
+}
+
+// TestFarmLaunchConfigValidationRejectsBrokenPins pins the farm
+// launch validation: cell pins require a single bot and a known elven
+// cell, no cell repeats, and farmLevel requires a pin at level 10+.
+func TestFarmLaunchConfigValidationRejectsBrokenPins(t *testing.T) {
+    cases := []struct {
+        name    string
+        content string
+        want    string
+    }{
+        {
+            name: "cell with count 2",
+            content: `{"bots": [{"type": "fighter", "count": 2,` +
+                ` "cell": "elven-hex-190"}]}`,
+            want: "launches one bot",
+        },
+        {
+            name: "unknown cell id",
+            content: `{"bots": [{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-999"}]}`,
+            want: "unknown cell",
+        },
+        {
+            name: "duplicate cell across specs",
+            content: `{"bots": [` +
+                `{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-190"},` +
+                `{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-190"}]}`,
+            want: "duplicate cell",
+        },
+        {
+            name: "farmLevel without cell",
+            content: `{"bots": [{"type": "fighter", "count": 1,` +
+                ` "farmLevel": 18}]}`,
+            want: "requires a cell pin",
+        },
+        {
+            name: "negative farmLevel",
+            content: `{"bots": [{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-190", "farmLevel": -1}]}`,
+            want: "must not be negative",
+        },
+        {
+            name: "farmLevel below 10",
+            content: `{"bots": [{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-190", "farmLevel": 9}]}`,
+            want: "at least 10",
+        },
+    }
+    for _, tc := range cases {
+        t.Run(tc.name, func(t *testing.T) {
+            path := writeConfigFile(t, tc.content)
+            _, err := loadLaunchConfig(path)
+            require.Error(t, err)
+            require.ErrorContains(t, err, tc.want)
+            require.ErrorContains(t, err, "bots[")
+        })
+    }
+}

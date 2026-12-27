@@ -32,6 +32,8 @@ func main() {
     }
     cfg.botType = cfg.botPlans[0].Type
     cfg.kite = cfg.botPlans[0].Kite
+    cfg.pinnedCell = cfg.botPlans[0].Cell
+    cfg.farmLevel = cfg.botPlans[0].FarmLevel
 
     if cfg.sessionAnomalies != "" {
         runSessionAnomaliesCLI(cfg)
