@@ -74,6 +74,8 @@ func decodeRecvWorld(payload []byte) ([]string, bool) {
         return decodeRecvChangeMoveType(payload), true
     case 0x3F:
         return decodeRecvChangeWaitType(payload), true
+    case 0x85:
+        return decodeRecvSetupGauge(payload), true
     default:
         return nil, false
     }
@@ -593,6 +595,36 @@ func decodeRecvValidateLocation(payload []byte) []string {
     return []string{"object " + strconv.Itoa(int(packet.ObjectID)) +
         " placed at " + xyz(packet.X, packet.Y, packet.Z) +
         " heading " + strconv.Itoa(int(packet.Heading))}
+}
+
+// decodeRecvSetupGauge renders the self gauge bar: the color, the current
+// value and the maximum (the cyan gauge is the water breath).
+func decodeRecvSetupGauge(payload []byte) []string {
+    packet := fromgameserver.NewSetupGaugePacket()
+    if err := fromgameserver.ParseSetupGaugePacket(
+        packet, payload); err != nil {
+        return []string{shortLine("setup gauge")}
+    }
+
+    return []string{"gauge " + gaugeColorName(packet.Color) + " " +
+        strconv.Itoa(int(packet.Current)) + "/" +
+        strconv.Itoa(int(packet.Max))}
+}
+
+// gaugeColorName names one SetupGauge color (SetupGauge constants).
+func gaugeColorName(color int32) string {
+    switch color {
+    case 0:
+        return "blue"
+    case 1:
+        return "red"
+    case 2:
+        return "cyan"
+    case 3:
+        return "green"
+    default:
+        return "color" + strconv.Itoa(int(color))
+    }
 }
 
 // decodeRecvSystemMessage renders the chat notification with its text

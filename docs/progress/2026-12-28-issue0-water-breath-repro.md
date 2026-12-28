@@ -67,6 +67,18 @@ Next: inspect the remaining bot movement and acceptance plumbing, then add
 scenario-only SetupGauge/SystemMessage observation and the broad
 multi-bot scenario starting from the elven village in varied states.
 
+### 2026-12-28 - observation seam: gauge decode and per-account session taps
+
+- `acceptance/botlog` decodes SetupGauge (0x85) into color/current/max
+  lines (cyan breath start/clear visible in every run log).
+- `Manager` gained a scenario-only per-account session tap seam
+  (`setSessionTap`/`clearSessionTaps`) wrapped into `wireSessionTaps`, so
+  a multi-bot scenario can observe raw packets of every account (the run
+  log only covers the scenario's own `Account`).
+- Unit tests: gauge decoder colors/truncation and the tap registry.
+- Next: build the broad multi-bot water breath observation scenario.
+
 ## Status
 
-In progress: designing the broad live observation scenario.
+In progress: observation seam committed; building the broad live
+scenario next.

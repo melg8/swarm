@@ -169,28 +169,76 @@ func (m *Manager) tapGame(game *connection.GameClient, account string) {
     game.SetSendTap(runLog.Send)
 }
 
+// sessionTap is the scenario observation seam of one account: raw receive
+// and send packet callbacks run on the session goroutines, so they must copy
+// the payload and stay cheap.
+type sessionTap struct {
+    recv func([]byte)
+    send func([]byte)
+}
+
+// setSessionTap registers the scenario tap of one account (the scenario taps
+// land on every packet of every bot it owns, beyond the single run log).
+func (m *Manager) setSessionTap(
+    account string, recv func([]byte), send func([]byte),
+) {
+    m.tapMu.Lock()
+    defer m.tapMu.Unlock()
+    if m.taps == nil {
+        m.taps = make(map[string]*sessionTap)
+    }
+    m.taps[account] = &sessionTap{recv: recv, send: send}
+}
+
+// clearSessionTaps drops every scenario tap of the manager.
+func (m *Manager) clearSessionTaps() {
+    m.tapMu.Lock()
+    defer m.tapMu.Unlock()
+    m.taps = nil
+}
+
+// sessionTapFor resolves the scenario tap of one account.
+func (m *Manager) sessionTapFor(account string) *sessionTap {
+    m.tapMu.RLock()
+    defer m.tapMu.RUnlock()
+
+    return m.taps[account]
+}
+
 // wireSessionTaps wires the session packet taps: the run log observes every
 // packet, the proxy recorder keeps its replay history (a client can attach like
-// to a fleet bot).
+// to a fleet bot) and the scenario tap observes the bots of a multi-session
+// scenario.
 func (m *Manager) wireSessionTaps(
     game *connection.GameClient, account string,
     proxyRecord func([]byte),
 ) {
     runLog := m.runLogFor(account)
-    if runLog == nil {
-        if proxyRecord != nil {
-            game.SetTap(proxyRecord)
-        }
-
+    tap := m.sessionTapFor(account)
+    if runLog == nil && proxyRecord == nil && tap == nil {
         return
     }
     game.SetTap(func(payload []byte) {
         if proxyRecord != nil {
             proxyRecord(payload)
         }
-        runLog.Recv(payload)
+        if runLog != nil {
+            runLog.Recv(payload)
+        }
+        if tap != nil && tap.recv != nil {
+            tap.recv(payload)
+        }
     })
-    game.SetSendTap(runLog.Send)
+    if runLog != nil || (tap != nil && tap.send != nil) {
+        game.SetSendTap(func(payload []byte) {
+            if runLog != nil {
+                runLog.Send(payload)
+            }
+            if tap != nil && tap.send != nil {
+                tap.send(payload)
+            }
+        })
+    }
 }
 
 // sessionLoopHook customizes the hunt loop of one session before the goroutine

@@ -547,6 +547,25 @@ func TestRunAllParallelRunsConcurrently(t *testing.T) {
     require.Equal(t, StatusPassed, manager.Tests()[2].Status)
 }
 
+// TestSessionTapRegistry pins the scenario observation seam: taps resolve per
+// account and clear all at once at the scenario end.
+func TestSessionTapRegistry(t *testing.T) {
+    manager := testManager(t, nil)
+    calls := 0
+    manager.setSessionTap("wb1", func(payload []byte) {
+        calls += len(payload)
+    }, nil)
+    tap := manager.sessionTapFor("wb1")
+    require.NotNil(t, tap)
+    require.NotNil(t, tap.recv)
+    require.Nil(t, tap.send)
+    tap.recv([]byte{1, 2, 3})
+    require.Equal(t, 3, calls)
+    require.Nil(t, manager.sessionTapFor("wb2"))
+    manager.clearSessionTaps()
+    require.Nil(t, manager.sessionTapFor("wb1"))
+}
+
 // TestRunAllParallelPassesEveryScenario pins the happy path: every
 // scenario passing leaves RunAllParallel returning nil and every
 // test in the passed state.

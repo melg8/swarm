@@ -267,6 +267,9 @@ type Manager struct {
 
     dbMu sync.Mutex
     db   *DB
+
+    tapMu sync.RWMutex
+    taps  map[string]*sessionTap
 }
 
 type ManagerDeps struct {
@@ -301,6 +304,8 @@ func NewManager(deps ManagerDeps, defs []TestDef) *Manager {
         tests:    nil,
         dbMu:     sync.Mutex{},
         db:       nil,
+        tapMu:    sync.RWMutex{},
+        taps:     nil,
     }
     for i := range defs {
         def := defs[i]
