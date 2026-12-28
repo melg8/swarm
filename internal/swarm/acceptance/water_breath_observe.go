@@ -125,6 +125,7 @@ type waterBotSnapshot struct {
     firstDryValid *waterValidate
     samples       int
     onlineSeen    bool
+    selfArrivals  int
     hpMinPct      float64
     deadSeen      bool
     firstDeadAt   time.Time
@@ -174,12 +175,13 @@ type waterBotObservation struct {
     firstLowValid  *waterValidate
     firstDryValid  *waterValidate
 
-    samples     int
-    onlineSeen  bool
-    hpMinPct    float64
-    deadSeen    bool
-    firstDeadAt time.Time
-    events      []waterBotEvent
+    samples      int
+    onlineSeen   bool
+    selfArrivals int
+    hpMinPct     float64
+    deadSeen     bool
+    firstDeadAt  time.Time
+    events       []waterBotEvent
 }
 
 // newWaterBotObservation builds the observer of one account.
@@ -227,6 +229,7 @@ func newWaterBotObservation(
         firstDryValid:   nil,
         samples:         0,
         onlineSeen:      false,
+        selfArrivals:    0,
         hpMinPct:        100,
         deadSeen:        false,
         firstDeadAt:     time.Time{},
@@ -269,7 +272,31 @@ func (o *waterBotObservation) onRecv(payload []byte) {
         o.onSetupGauge(payload)
     case fromgameserver.SystemMessagePacketID:
         o.onSystemMessage(payload)
+    case fromgameserver.MoveToLocationPacketID:
+        o.onSelfArrival(payload)
     }
+}
+
+// onSelfArrival records server broadcasts where the played character reached
+// its destination: an arrival still in flight can race the dry validation
+// and transiently restart the gauge.
+func (o *waterBotObservation) onSelfArrival(payload []byte) {
+    packet := fromgameserver.NewMoveToLocationPacket()
+    if err := fromgameserver.ParseMoveToLocationPacket(
+        packet, payload); err != nil {
+        return
+    }
+    if o.tracker == nil || packet.ObjectID != o.tracker.SelfObjectID() ||
+        packet.DestX != packet.X || packet.DestY != packet.Y ||
+        packet.DestZ != packet.Z {
+        return
+    }
+    now := time.Now()
+    o.mu.Lock()
+    defer o.mu.Unlock()
+    o.selfArrivals++
+    o.recordEventLocked(now, "self-arrival", fmt.Sprintf(
+        "pos=(%d,%d,%d)", packet.X, packet.Y, packet.Z))
 }
 
 // onSetupGauge records the cyan breath gauge start (a positive current value)
@@ -521,6 +548,7 @@ func (o *waterBotObservation) snapshot() waterBotSnapshot {
         firstDryValid:   copyWaterValidate(o.firstDryValid),
         samples:         o.samples,
         onlineSeen:      o.onlineSeen,
+        selfArrivals:    o.selfArrivals,
         hpMinPct:        o.hpMinPct,
         deadSeen:        o.deadSeen,
         firstDeadAt:     o.firstDeadAt,

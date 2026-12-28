@@ -115,8 +115,25 @@ back to the surface layer nearest 0 (-2992 at the waypoint station),
 still requiring a height at or above `WaterLevel`. A unit test pins the
 multilayer cell fallback.
 
+### 2026-12-28 06:45 UTC - wait for the server arrival before the dry push
+
+The second live run cleared the gauge through the recovery trigger
+(`triggers=1`, `StopMove` dry at -2992, no damage, alive), but the
+acceptance reported `fix-cleared` failed with `reactivated=true`: the
+script pushed the dry ValidatePosition while the server movement tick
+to the low waypoint was still in flight, so the server transiently
+cleared the gauge and then restarted it on the arrival tick. The
+observer now records the server self arrival broadcast (same-point
+MoveToLocation) and the shared stale entry script waits for it before
+sending the dry ValidatePosition. Unit test pins the arrival
+classification. The live `water-breath-fix` run then passed all seven
+checks in 17.485 s (exit 0, acceptance log
+`logs/acceptance/water-breath-fix-20261228-064115-17164-1.log`): dry
+start clean, cyan gauge 90000 ms started, one recovery trigger, one
+gauge clear on dry ground with no reactivation, zero breath hits and
+the character alive online with the tracked gauge cleared.
+
 ## Status
 
-In progress. Next: run `water-breath-fix` live against the existing
-stack after the dry deck fallback, then record the pass and finish the
-docs.
+In progress. Next: record the fix in the docs and devlog, archive this
+fragment and push.

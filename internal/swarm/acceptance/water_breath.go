@@ -853,6 +853,28 @@ func waitWaterBreathArrival(
     return false
 }
 
+// waitWaterBreathSelfArrival waits for the server arrival broadcast of the
+// played character: the tracker sample can run ahead of the movement tick,
+// and a dry validation sent during the last in flight tick races the server
+// movement update.
+func waitWaterBreathSelfArrival(
+    ctx context.Context, obs *waterBotObservation, baseline int,
+) bool {
+    deadline := time.Now().Add(waterBreathScriptTimeout)
+    for time.Now().Before(deadline) {
+        if obs.snapshot().selfArrivals > baseline {
+            return true
+        }
+        select {
+        case <-ctx.Done():
+            return false
+        case <-time.After(100 * time.Millisecond):
+        }
+    }
+
+    return false
+}
+
 // waitWaterBreathOnline waits until every bot entered the world.
 func waitWaterBreathOnline(
     ctx context.Context, bots []*waterBreathBot, test *Test,

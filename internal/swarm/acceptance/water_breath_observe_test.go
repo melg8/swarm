@@ -242,6 +242,49 @@ func TestWaterSetupGaugeStartClear(t *testing.T) {
     require.Equal(t, "0/0", snap.events[1].Detail)
 }
 
+// buildWaterServerMove serializes a server MoveToLocation broadcast.
+func buildWaterServerMove(
+    t *testing.T, objectID int32, dest, origin [3]int32,
+) []byte {
+    t.Helper()
+    writer := packet.NewWriter()
+    require.NoError(t, writer.WriteInt8(
+        int8(fromgameserver.MoveToLocationPacketID)))
+    for _, value := range []int32{
+        objectID, dest[0], dest[1], dest[2],
+        origin[0], origin[1], origin[2],
+    } {
+        require.NoError(t, writer.WriteInt32(value))
+    }
+
+    return writer.Bytes()
+}
+
+func TestWaterSelfArrivalCountsOnlySamePointSelfBroadcast(t *testing.T) {
+    bot := placeWaterBot(t, "arrival-bot", 44584, 46944, -2984)
+    obs := newWaterBotObservation("arrival-bot", bot, nil,
+        waterObserveStart)
+
+    obs.onRecv(buildWaterServerMove(t, 100,
+        [3]int32{44984, 46944, -3848},
+        [3]int32{44584, 46944, -2984}))
+    obs.onRecv(buildWaterServerMove(t, 55,
+        [3]int32{44984, 46944, -3848},
+        [3]int32{44984, 46944, -3848}))
+    snap := obs.snapshot()
+    require.Zero(t, snap.selfArrivals,
+        "the in flight move and foreign objects are not self arrivals")
+
+    obs.onRecv(buildWaterServerMove(t, 100,
+        [3]int32{44984, 46944, -3848},
+        [3]int32{44984, 46944, -3848}))
+    snap = obs.snapshot()
+    require.Equal(t, 1, snap.selfArrivals)
+    require.Len(t, snap.events, 1)
+    require.Equal(t, "self-arrival", snap.events[0].Kind)
+    require.Equal(t, "pos=(44984,46944,-3848)", snap.events[0].Detail)
+}
+
 func TestWaterSystemMessageClassifiesDryAndZone(t *testing.T) {
     dryBot := placeWaterBot(t, "water-dry", 44584, 46944, -2984)
     x, y, z, known := dryBot.SelfPosition()

@@ -291,6 +291,7 @@ type waterStaleScript struct {
 func runWaterStaleScript(
     ctx context.Context, test *Test, script waterStaleScript,
 ) error {
+    arrivalsBefore := script.obs.snapshot().selfArrivals
     err := script.game.WalkTo(waterReproMoveX, waterReproMoveY,
         waterReproLowZ)
     if err != nil {
@@ -314,6 +315,9 @@ func runWaterStaleScript(
     if !waitWaterBreathArrival(ctx, script.tracker, waterReproMoveX,
         waterReproMoveY, waterReproLowZ) {
         return errors.New("the low move did not reach the waypoint")
+    }
+    if !waitWaterBreathSelfArrival(ctx, script.obs, arrivalsBefore) {
+        return errors.New("the server did not broadcast the low arrival")
     }
     if err := script.game.ClaimValidatePosition(waterReproMoveX,
         waterReproMoveY, waterReproDryZ, 0); err != nil {
