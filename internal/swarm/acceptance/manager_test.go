@@ -81,7 +81,7 @@ func TestDefinitionsUseTempAccounts(t *testing.T) {
             archerFleetSlots[0].Account, archerFleetSlots[1].Account,
             archerFleetSlots[2].Account, archerFleetSlots[3].Account,
             archerFleetSlots[4].Account,
-            waterBreathPrimaryAccount,
+            waterBreathPrimaryAccount, waterReproAccount,
             "temp30", "temp31", "temp32", "temp33", "temp34", "temp35",
             "temp36", "temp37", "temp38", "temp39", "temp40", "temp41",
             "temp42", "temp43", "temp44", "temp45", "temp46", "temp47",

@@ -690,6 +690,25 @@ func Definitions() []TestDef {
                 "confirmation of the stale water gauge cause.",
             Scenario: waterBreathScenario,
         },
+        {
+            ID:      waterReproScenarioID,
+            Title:   "water breath · minimal deterministic repro",
+            Account: waterReproAccount,
+            Timeout: waterReproTimeout,
+            Description: "Start: the fresh elven fighter temp89 " +
+                "wakes dry on the elven village street " +
+                "(44584,46944,-2984) at level 15. Flow: it walks " +
+                "400 units east to a low Z waypoint (-3848) inside " +
+                "the elven water cuboid, the cyan breath gauge " +
+                "starts, and the bot keeps validating the dry " +
+                "terrain Z (-2992) at that same spot until it dies " +
+                "or five minutes pass. Pass: the cyan gauge started, " +
+                "never cleared while the bot stood on dry terrain, " +
+                "the breath damage landed on dry ground and killed " +
+                "the character - every check passing is the bug " +
+                "reproduced.",
+            Scenario: waterReproScenario,
+        },
     }
 }
 

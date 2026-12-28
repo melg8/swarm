@@ -124,6 +124,23 @@ multi-bot scenario starting from the elven village in varied states.
   and hold the dry terrain Z; observation now counts dry validates and
   records the first dry validation.
 
+### 2026-12-28 - raw vertical trigger confirmed and minimal repro scenario
+
+- Quick 8-bot run (1 min window, report
+  `runs/water-breath-20261228-055729.json`): the horizontal-offset low move
+  works - all four `raw-vertical-dry-validate` bots started the cyan gauge
+  ~4 s after the low move, then validated and held the dry terrain Z at
+  the reached waypoint (`dry-validate` counted each second).
+- Added the minimal deterministic scenario `water-breath-repro` on
+  `temp89`: dry spawn on the elven village street (44584,46944,-2984),
+  horizontal low move to (44984,46944,-3848), dry station hold at
+  (44984,46944,-2992), then wait for the gauge, the dry breath damage and
+  the dry death (5 min window, 6 min timeout). Checks: dry start, gauge
+  started, gauge held on dry ground, dry breath damage, dry death.
+  Registered in the scenario table, allowlisted in the temp account test,
+  with geometry/contract unit tests.
+
 ## Status
 
-In progress: run 1 analysed; re-running the fixed broad matrix live next.
+In progress: broad run 2 running; minimal repro scenario committed next,
+then live verification of it.
