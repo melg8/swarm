@@ -29,8 +29,10 @@ import (
 const (
     // waterBreathScenarioID is the scenario registry id.
     waterBreathScenarioID = "water-breath"
-    // waterBreathDefaultMinutes is the default measurement window.
-    waterBreathDefaultMinutes = 3.6
+    // waterBreathDefaultMinutes is the default measurement window: the
+    // natural regeneration delays the dry breath death to about four and a
+    // half minutes after entering the world.
+    waterBreathDefaultMinutes = 5.0
     // waterBreathDefaultBots is the default slot count.
     waterBreathDefaultBots = 34
     // waterBreathMaxBots caps the slot count of the broad matrix.
@@ -39,8 +41,11 @@ const (
     waterBreathPace = 450 * time.Millisecond
     // waterBreathSamplePeriod is the per bot vitals sampling cadence.
     waterBreathSamplePeriod = 500 * time.Millisecond
+    // waterBreathDryHoldPeriod is the dry ValidatePosition cadence of the
+    // scripted vertical rows once they reached the low waypoint.
+    waterBreathDryHoldPeriod = time.Second
     // waterBreathStartupBudget bounds ensure, reset and launch work.
-    waterBreathStartupBudget = 3 * time.Minute
+    waterBreathStartupBudget = 150 * time.Second
     // waterBreathShutdownGrace bounds the cancel and join teardown.
     waterBreathShutdownGrace = 45 * time.Second
     // waterBreathScriptTimeout bounds one raw script step.
@@ -90,6 +95,9 @@ type waterBreathSlot struct {
     X         int32  `json:"x"`
     Y         int32  `json:"y"`
     Z         int32  `json:"z"`
+    MoveX     int32  `json:"moveX"`
+    MoveY     int32  `json:"moveY"`
+    DryZ      int32  `json:"dryZ"`
     LowZ      int32  `json:"lowZ"`
     Cell      string `json:"cell"`
     Navigator string `json:"navigator"`
@@ -108,6 +116,7 @@ type waterBreathBotReport struct {
     Variant        string          `json:"variant"`
     Script         string          `json:"script"`
     Spawn          waterSpot       `json:"spawn"`
+    Move           waterSpot       `json:"move"`
     LowZ           int32           `json:"lowZ"`
     Cell           string          `json:"cell"`
     Navigator      string          `json:"navigator"`
@@ -129,11 +138,13 @@ type waterBreathBotReport struct {
     LowMoveSends   int             `json:"lowMoveSends"`
     ValidateSends  int             `json:"validateSends"`
     LowValidates   int             `json:"lowValidates"`
+    DryValidates   int             `json:"dryValidates"`
     ZoneValidates  int             `json:"zoneValidates"`
     LastMove       *waterMove      `json:"lastMove"`
     LastValidate   *waterValidate  `json:"lastValidate"`
     FirstLowMove   *waterMove      `json:"firstLowMove"`
     FirstLowValid  *waterValidate  `json:"firstLowValidate"`
+    FirstDryValid  *waterValidate  `json:"firstDryValidate"`
     Samples        int             `json:"samples"`
     OnlineSeen     bool            `json:"onlineSeen"`
     HPMinPct       float64         `json:"hpMinPct"`
@@ -371,10 +382,48 @@ func waterBreathSlotAt(
         X:         spot.X,
         Y:         spot.Y,
         Z:         spot.Z,
+        MoveX:     0,
+        MoveY:     0,
+        DryZ:      0,
         LowZ:      lowZ,
         Cell:      cell,
         Navigator: navigator,
     }
+}
+
+// waterVerticalTarget resolves the horizontal low move target of a raw
+// vertical row: a dry terrain point inside the water cuboid at least 100
+// units away from the spawn, so the server accepts the MoveToLocation.
+func waterVerticalTarget(
+    engine *pathfind.Engine, spot waterSpot,
+) waterSpot {
+    offsets := [][2]int32{
+        {400, 0}, {0, 400}, {-400, 0}, {0, -400},
+    }
+    for _, offset := range offsets {
+        tx := spot.X + offset[0]
+        ty := spot.Y + offset[1]
+        if tx < elvenWaterMinX || tx >= elvenWaterMaxX ||
+            ty < elvenWaterMinY || ty >= elvenWaterMaxY {
+            continue
+        }
+        z := spot.Z
+        if engine != nil {
+            height, err := engine.ClosestHeight(
+                float64(tx), float64(ty), 0)
+            if err != nil {
+                continue
+            }
+            z = int32(height)
+        }
+        if z <= elvenWaterMaxZ {
+            continue
+        }
+
+        return waterSpot{X: tx, Y: ty, Z: z}
+    }
+
+    return waterSpot{X: spot.X + 400, Y: spot.Y, Z: spot.Z}
 }
 
 // buildWaterBreathSlots builds the deterministic varied matrix up to count.
@@ -413,8 +462,16 @@ func buildWaterBreathSlots(
     }
     addRawVertical := func(i int) {
         spot := dry[(i+1)%len(dry)]
+        target := waterVerticalTarget(engine, spot)
+        before := len(slots)
         add(waterVariantRawVertical, waterScriptVerticalDry, spot,
             waterBreathLowZ, "", waterNavigatorNone)
+        if len(slots) > before {
+            slot := &slots[len(slots)-1]
+            slot.MoveX = target.X
+            slot.MoveY = target.Y
+            slot.DryZ = target.Z
+        }
     }
     addDBLowLake := func(i int) {
         spot := lake[i%len(lake)]
@@ -651,8 +708,9 @@ func runWaterBreathRaw(
         return
     }
     bot.obs.notifyEvent(time.Now(), "online", "raw entry")
-    if slot.Script == waterScriptVerticalDry {
-        runWaterBreathVertical(runCtx, game, tracker, bot)
+    if slot.Script == waterScriptVerticalDry &&
+        runWaterBreathVertical(runCtx, game, tracker, bot) {
+        runWaterBreathHoldDry(runCtx, game, slot, bot, done)
     }
     select {
     case <-ctx.Done():
@@ -681,32 +739,68 @@ func waitWaterBreathReady(
     return false
 }
 
-// runWaterBreathVertical sends the vertical low move, waits for the cyan
-// gauge, then validates a dry Z at the same dry XY coordinates.
+// runWaterBreathVertical sends the horizontal low move, waits for the cyan
+// gauge, then validates the dry terrain Z at the reached dry XY coordinates.
 func runWaterBreathVertical(
     ctx context.Context, game gameSender, tracker *state.Bot,
     bot *waterBreathBot,
-) {
+) bool {
     slot := bot.slot
-    if err := game.WalkTo(slot.X, slot.Y, slot.LowZ); err != nil {
+    if err := game.WalkTo(slot.MoveX, slot.MoveY, slot.LowZ); err != nil {
         bot.obs.notifyEvent(time.Now(), "error", err.Error())
 
-        return
+        return false
     }
     bot.obs.notifyEvent(time.Now(), "walk-low",
-        fmt.Sprintf("target=(%d,%d,%d)", slot.X, slot.Y, slot.LowZ))
+        fmt.Sprintf("target=(%d,%d,%d)", slot.MoveX, slot.MoveY,
+            slot.LowZ))
     if !waitWaterBreathGauge(ctx, bot.obs) {
-        return
+        bot.obs.notifyEvent(time.Now(), "no-gauge", "low move refused")
+
+        return false
     }
-    waitWaterBreathArrival(ctx, tracker, slot.LowZ)
+    arrived := waitWaterBreathArrival(
+        ctx, tracker, slot.MoveX, slot.MoveY, slot.LowZ)
+    if !arrived {
+        bot.obs.notifyEvent(time.Now(), "no-arrival", "low move stuck")
+    }
     if err := game.ClaimValidatePosition(
-        slot.X, slot.Y, slot.Z, 0); err != nil {
+        slot.MoveX, slot.MoveY, slot.DryZ, 0); err != nil {
         bot.obs.notifyEvent(time.Now(), "error", err.Error())
 
-        return
+        return false
     }
     bot.obs.notifyEvent(time.Now(), "verify-dry",
-        fmt.Sprintf("pos=(%d,%d,%d)", slot.X, slot.Y, slot.Z))
+        fmt.Sprintf("pos=(%d,%d,%d)", slot.MoveX, slot.MoveY,
+            slot.DryZ))
+
+    return true
+}
+
+// runWaterBreathHoldDry keeps reporting the dry standing coordinates like a
+// client standing still on dry ground, while the server stays in the water.
+func runWaterBreathHoldDry(
+    ctx context.Context, game gameSender, slot waterBreathSlot,
+    bot *waterBreathBot, done <-chan struct{},
+) {
+    ticker := time.NewTicker(waterBreathDryHoldPeriod)
+    defer ticker.Stop()
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case <-done:
+            return
+        case <-ticker.C:
+            err := game.ClaimValidatePosition(
+                slot.MoveX, slot.MoveY, slot.DryZ, 0)
+            if err != nil {
+                bot.obs.notifyEvent(time.Now(), "error", err.Error())
+
+                return
+            }
+        }
+    }
 }
 
 // gameSender is the raw packet subset of the game client the scripts use.
@@ -736,22 +830,27 @@ func waitWaterBreathGauge(
     return false
 }
 
-// waitWaterBreathArrival waits for the movement broadcast to reach low Z.
+// waitWaterBreathArrival waits for the movement broadcast to reach the low
+// waypoint.
 func waitWaterBreathArrival(
-    ctx context.Context, tracker *state.Bot, lowZ int32,
-) {
+    ctx context.Context, tracker *state.Bot,
+    x, y, lowZ int32,
+) bool {
     deadline := time.Now().Add(waterBreathScriptTimeout)
     for time.Now().Before(deadline) {
-        _, _, z, ok := tracker.SelfPosition()
-        if ok && z <= lowZ+16 {
-            return
+        cx, cy, cz, ok := tracker.SelfPosition()
+        if ok && abs32(cx-x) <= 80 && abs32(cy-y) <= 80 &&
+            cz <= lowZ+32 {
+            return true
         }
         select {
         case <-ctx.Done():
-            return
+            return false
         case <-time.After(100 * time.Millisecond):
         }
     }
+
+    return false
 }
 
 // waitWaterBreathOnline waits until every bot entered the world.
@@ -856,10 +955,15 @@ func waterBreathBotReportOf(
     }
 
     return waterBreathBotReport{
-        Account:        bot.slot.Account,
-        Variant:        bot.slot.Variant,
-        Script:         bot.slot.Script,
-        Spawn:          waterSpot{X: bot.slot.X, Y: bot.slot.Y, Z: bot.slot.Z},
+        Account: bot.slot.Account,
+        Variant: bot.slot.Variant,
+        Script:  bot.slot.Script,
+        Spawn: waterSpot{
+            X: bot.slot.X, Y: bot.slot.Y, Z: bot.slot.Z,
+        },
+        Move: waterSpot{
+            X: bot.slot.MoveX, Y: bot.slot.MoveY, Z: bot.slot.DryZ,
+        },
         LowZ:           bot.slot.LowZ,
         Cell:           bot.slot.Cell,
         Navigator:      bot.slot.Navigator,
@@ -883,11 +987,13 @@ func waterBreathBotReportOf(
         LowMoveSends:  snap.lowMoveSends,
         ValidateSends: snap.validateSends,
         LowValidates:  snap.lowValidates,
+        DryValidates:  snap.dryValidates,
         ZoneValidates: snap.zoneValidates,
         LastMove:      snap.lastMove,
         LastValidate:  snap.lastValidate,
         FirstLowMove:  snap.firstLowMove,
         FirstLowValid: snap.firstLowValid,
+        FirstDryValid: snap.firstDryValid,
         Samples:       snap.samples,
         OnlineSeen:    snap.onlineSeen,
         HPMinPct:      snap.hpMinPct,
@@ -1094,6 +1200,16 @@ func validateWaterBreathSlots(slots []waterBreathSlot) error {
         if slot.X == 0 && slot.Y == 0 {
             return fmt.Errorf("slot %s has empty position",
                 slot.Account)
+        }
+        if slot.Script == waterScriptVerticalDry {
+            if !inElvenWaterZone(slot.MoveX, slot.MoveY, waterBreathLowZ) {
+                return fmt.Errorf("slot %s move (%d,%d) outside water",
+                    slot.Account, slot.MoveX, slot.MoveY)
+            }
+            if slot.DryZ <= elvenWaterMaxZ {
+                return fmt.Errorf("slot %s dry Z %d below surface",
+                    slot.Account, slot.DryZ)
+            }
         }
     }
 

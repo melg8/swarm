@@ -683,7 +683,7 @@ func Definitions() []TestDef {
                 "MoveToLocation and ValidatePosition packets, the " +
                 "geodata terrain class and the tracker vitals over " +
                 "the shared window (SWARM_WATER_BREATH_MINUTES, " +
-                "default 3.6 minutes) into a JSON report under " +
+                "default 5 minutes) into a JSON report under " +
                 "runs/. Pass: every bot entered, the window held, " +
                 "the report landed, and dry ground breath damage " +
                 "and a dry breath death were observed - the " +

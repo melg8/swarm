@@ -330,6 +330,7 @@ func TestWaterMoveAndValidateCounters(t *testing.T) {
     require.Equal(t, 2, snap.lowMoveSends)
     require.Equal(t, 3, snap.validateSends)
     require.Equal(t, 2, snap.lowValidates)
+    require.Equal(t, 1, snap.dryValidates)
     require.Equal(t, 1, snap.zoneValidates)
     require.Equal(t, waterMove{
         TargetX: 47136, TargetY: 46564, TargetZ: -3848,
@@ -346,16 +347,22 @@ func TestWaterMoveAndValidateCounters(t *testing.T) {
     }, *snap.firstLowValid)
     require.Equal(t, waterValidate{
         X: 47000, Y: 46500, Z: -1000, Heading: 300,
+    }, *snap.firstDryValid)
+    require.Equal(t, waterValidate{
+        X: 47000, Y: 46500, Z: -1000, Heading: 300,
     }, *snap.lastValidate)
 
     kinds := make([]string, 0, len(snap.events))
     for _, event := range snap.events {
         kinds = append(kinds, event.Kind)
     }
-    require.Equal(t, []string{"low-move", "low-validate"}, kinds)
+    require.Equal(t, []string{
+        "low-move", "low-validate", "dry-validate",
+    }, kinds)
     require.Contains(t, snap.events[0].Detail,
         "target=(47136,46564,-3848) origin=(44584,46944,-2984) mode=1")
     require.Equal(t, "pos=(47136,46564,-3848)", snap.events[1].Detail)
+    require.Equal(t, "pos=(47000,46500,-1000)", snap.events[2].Detail)
 }
 
 func TestWaterSnapshotCopies(t *testing.T) {
@@ -366,6 +373,7 @@ func TestWaterSnapshotCopies(t *testing.T) {
     require.Nil(t, empty.lastValidate)
     require.Nil(t, empty.firstLowMove)
     require.Nil(t, empty.firstLowValid)
+    require.Nil(t, empty.firstDryValid)
     require.Empty(t, empty.events)
 
     obs.onMove(waterMove{

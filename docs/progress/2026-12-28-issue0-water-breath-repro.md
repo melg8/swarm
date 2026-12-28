@@ -101,6 +101,29 @@ multi-bot scenario starting from the elven village in varied states.
 - Next: run the live broad matrix against the running stack (no server
   restart) and inspect the JSON report.
 
+### 2026-12-28 - broad live run 1 and scenario fixes
+
+- Run 1 (34 bots, 3.6 min window, report
+  `runs/water-breath-20261228-055213.json`):
+  - `db-low-dry-idle` (4/4): cyan gauge starts at EnterWorld, stays
+    active, 90 s later breath damage arrives at dry terrain coordinates
+    (`dry=true`, 141 hits, hp fell to 13.4%) - the report failed only on
+    `dry-death` because the window closed ~30 s before the death (natural
+    HP regeneration offsets ~0.8 hp/s of the 1%/s damage).
+  - `db-low-lake-idle` (2/2): gauge starts, 138 breath hits in water
+    (`dry=false`).
+  - `db-dry-control-idle`: no gauge, no damage.
+  - `raw-vertical-dry-validate`: the same-XY low-Z MoveToLocation is
+    cancelled by the server (`distance < 1` in 2D), so the script needs
+    a horizontal target offset and a dry-Z ValidatePosition hold.
+  - `farm-grid-pin` and `farm-navmesh-pin`: no gauge and no low target
+    moves in this configuration (paper controls).
+- Scenario fixes: default window 5.0 min (startup budget 150 s keeps the
+  timeout at 585 s), raw vertical rows move to a dry terrain point 400
+  units horizontally away inside the cuboid at Z -3848, then validate
+  and hold the dry terrain Z; observation now counts dry validates and
+  records the first dry validation.
+
 ## Status
 
-In progress: broad matrix committed; running it live next.
+In progress: run 1 analysed; re-running the fixed broad matrix live next.

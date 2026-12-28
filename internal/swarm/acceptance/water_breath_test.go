@@ -51,6 +51,23 @@ func TestWaterBreathSlotsCap(t *testing.T) {
     require.Len(t, small, 1)
 }
 
+// TestWaterBreathVerticalTargets pins the raw vertical low move targets.
+func TestWaterBreathVerticalTargets(t *testing.T) {
+    slots := buildWaterBreathSlots(nil, waterBreathDefaultBots)
+    count := 0
+    for _, slot := range slots {
+        if slot.Script != waterScriptVerticalDry {
+            continue
+        }
+        count++
+        require.NotEqual(t, slot.X, slot.MoveX)
+        require.True(t, inElvenWaterZone(slot.MoveX, slot.MoveY,
+            waterBreathLowZ))
+        require.Greater(t, slot.DryZ, elvenWaterMaxZ)
+    }
+    require.Equal(t, 4, count)
+}
+
 // TestWaterBreathResetShapes pins the injected start state shapes.
 func TestWaterBreathResetShapes(t *testing.T) {
     slots := buildWaterBreathSlots(nil, waterBreathDefaultBots)

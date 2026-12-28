@@ -115,11 +115,13 @@ type waterBotSnapshot struct {
     lowMoveSends  int
     validateSends int
     lowValidates  int
+    dryValidates  int
     zoneValidates int
     lastMove      *waterMove
     lastValidate  *waterValidate
     firstLowMove  *waterMove
     firstLowValid *waterValidate
+    firstDryValid *waterValidate
     samples       int
     onlineSeen    bool
     hpMinPct      float64
@@ -160,6 +162,7 @@ type waterBotObservation struct {
     lowMoveSends   int
     validateSends  int
     lowValidates   int
+    dryValidates   int
     zoneValidates  int
     lastMove       *waterMove
     lastValidate   *waterValidate
@@ -167,6 +170,7 @@ type waterBotObservation struct {
     firstLowMoveAt time.Time
     firstLowMove   *waterMove
     firstLowValid  *waterValidate
+    firstDryValid  *waterValidate
 
     samples     int
     onlineSeen  bool
@@ -209,6 +213,7 @@ func newWaterBotObservation(
         lowMoveSends:    0,
         validateSends:   0,
         lowValidates:    0,
+        dryValidates:    0,
         zoneValidates:   0,
         lastMove:        nil,
         lastValidate:    nil,
@@ -216,6 +221,7 @@ func newWaterBotObservation(
         firstLowMoveAt:  time.Time{},
         firstLowMove:    nil,
         firstLowValid:   nil,
+        firstDryValid:   nil,
         samples:         0,
         onlineSeen:      false,
         hpMinPct:        100,
@@ -420,6 +426,15 @@ func (o *waterBotObservation) onValidate(validation waterValidate) {
                 "pos=(%d,%d,%d)", validation.X, validation.Y,
                 validation.Z))
         }
+    } else {
+        o.dryValidates++
+        if o.firstDryValid == nil {
+            first := validation
+            o.firstDryValid = &first
+            o.recordEventLocked(now, "dry-validate", fmt.Sprintf(
+                "pos=(%d,%d,%d)", validation.X, validation.Y,
+                validation.Z))
+        }
     }
     last := validation
     o.lastValidate = &last
@@ -477,11 +492,13 @@ func (o *waterBotObservation) snapshot() waterBotSnapshot {
         lowMoveSends:    o.lowMoveSends,
         validateSends:   o.validateSends,
         lowValidates:    o.lowValidates,
+        dryValidates:    o.dryValidates,
         zoneValidates:   o.zoneValidates,
         lastMove:        copyWaterMove(o.lastMove),
         lastValidate:    copyWaterValidate(o.lastValidate),
         firstLowMove:    copyWaterMove(o.firstLowMove),
         firstLowValid:   copyWaterValidate(o.firstLowValid),
+        firstDryValid:   copyWaterValidate(o.firstDryValid),
         samples:         o.samples,
         onlineSeen:      o.onlineSeen,
         hpMinPct:        o.hpMinPct,
