@@ -709,6 +709,28 @@ func Definitions() []TestDef {
                 "every check passing is the bug reproduced.",
             Scenario: waterReproScenario,
         },
+        {
+            ID:      waterFixScenarioID,
+            Title:   "water breath · stale gauge fix (hunt loop)",
+            Account: waterFixAccount,
+            Timeout: waterFixTimeout,
+            Description: "Start: the fresh elven fighter temp99 " +
+                "wakes dry on the elven village street " +
+                "(44584,46944,-2984) at level 15. Flow: it walks " +
+                "400 units east to a low Z waypoint (-3848) inside " +
+                "the elven water cuboid, the cyan breath gauge " +
+                "starts, the bot validates the dry terrain Z " +
+                "(-2992) at that same spot while holding it, and " +
+                "the real hunt loop runs in the manual idle phase " +
+                "with the geodata navigator. The bot must push the " +
+                "dry geodata height and force the server zone " +
+                "revalidation to clear the stale gauge. Pass: the " +
+                "cyan gauge started, a same-point revalidation " +
+                "trigger left the bot, the gauge cleared on dry " +
+                "ground and stayed clear, no breath damage landed " +
+                "and the character stayed alive.",
+            Scenario: waterFixScenario,
+        },
     }
 }
 

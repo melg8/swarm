@@ -113,6 +113,7 @@ type waterBotSnapshot struct {
     moveSends     int
     zoneMoveSends int
     lowMoveSends  int
+    triggerSends  int
     validateSends int
     lowValidates  int
     dryValidates  int
@@ -160,6 +161,7 @@ type waterBotObservation struct {
     moveSends      int
     zoneMoveSends  int
     lowMoveSends   int
+    triggerSends   int
     validateSends  int
     lowValidates   int
     dryValidates   int
@@ -211,6 +213,7 @@ func newWaterBotObservation(
         moveSends:       0,
         zoneMoveSends:   0,
         lowMoveSends:    0,
+        triggerSends:    0,
         validateSends:   0,
         lowValidates:    0,
         dryValidates:    0,
@@ -401,9 +404,25 @@ func (o *waterBotObservation) onMove(move waterMove) {
                 move.OriginX, move.OriginY, move.OriginZ, move.Mode))
         }
     }
+    if isWaterStopMoveTrigger(move) {
+        o.triggerSends++
+        o.recordEventLocked(now, "stop-move-trigger", fmt.Sprintf(
+            "target=(%d,%d,%d) mode=%d",
+            move.TargetX, move.TargetY, move.TargetZ, move.Mode))
+    }
     last := move
     o.lastMove = &last
     o.lastMoveAt = now
+}
+
+// isWaterStopMoveTrigger reports whether the outgoing move request names the
+// same target and origin: the same-point move makes the server run the
+// stopMove zone revalidation path (docs/hunting.md).
+func isWaterStopMoveTrigger(move waterMove) bool {
+    return move.Mode == 1 &&
+        move.TargetX == move.OriginX &&
+        move.TargetY == move.OriginY &&
+        move.TargetZ == move.OriginZ
 }
 
 // onValidate records one outgoing position validation.
@@ -490,6 +509,7 @@ func (o *waterBotObservation) snapshot() waterBotSnapshot {
         moveSends:       o.moveSends,
         zoneMoveSends:   o.zoneMoveSends,
         lowMoveSends:    o.lowMoveSends,
+        triggerSends:    o.triggerSends,
         validateSends:   o.validateSends,
         lowValidates:    o.lowValidates,
         dryValidates:    o.dryValidates,

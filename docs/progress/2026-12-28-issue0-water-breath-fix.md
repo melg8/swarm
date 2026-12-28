@@ -90,10 +90,21 @@ navigator are left alone. Unit tests cover the staged push/trigger,
 retry, clear reset, water/nil/error no-ops, tick consumption and the
 connection wire packets.
 
-Next: refactor the shared stale script and run the live fix scenario.
+### 2026-12-28 03:33 UTC - add the live fix acceptance scenario
+
+Added `water-breath-fix` (temp99): it repeats the deterministic stale
+entry (low move, cyan gauge start, dry ValidatePosition and 1 s hold),
+then starts the real `hunt.Loop` in manual idle with the geodata
+navigator and observes the clear. The observer now counts same-point
+mouse-mode MoveToLocation packets as revalidation triggers. The shared
+stale entry script was extracted from `water-breath-repro` so both
+scenarios drive the same path. Pass requires the cyan gauge start, at
+least one revalidation trigger, a clear on dry ground held through a
+4 s stability window, zero breath hits and a live online character.
+Unit tests pin the scenario contract, trigger classification and the
+observer counter; the whole acceptance package test passes.
 
 ## Status
 
-In progress. Next: add the live `water-breath-fix` acceptance scenario
-around the repro path with the real hunt loop and run it against the
-existing stack.
+In progress. Next: build the binary and run `water-breath-fix` live
+against the existing stack, then record the pass and finish the docs.

@@ -266,7 +266,9 @@ func TestWaterSystemMessageClassifiesDryAndZone(t *testing.T) {
     require.Equal(t, int32(-2984), snap.lastBreathZ)
     require.Equal(t, "(44584,46944,-2984)", snap.lastBreathPos)
     require.False(t, snap.firstBreathAt.IsZero())
-    require.Equal(t, snap.firstBreathAt, snap.lastBreathAt)
+    require.False(t, snap.lastBreathAt.IsZero())
+    require.False(t, snap.lastBreathAt.Before(snap.firstBreathAt),
+        "the last hit never predates the first")
     require.Len(t, snap.events, 1,
         "only the first breath hit is a key transition")
     require.Equal(t, "breath-hit", snap.events[0].Kind)

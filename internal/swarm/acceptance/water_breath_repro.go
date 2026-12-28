@@ -274,49 +274,81 @@ func checkWaterReproDryStart(
     return ok
 }
 
-// runWaterReproScript walks to the low waypoint, then validates dry terrain.
-func runWaterReproScript(
-    ctx context.Context, test *Test, sess *waterReproSession,
+// waterStaleScript is the shared stale water entry script of the repro and
+// fix scenarios: walk to the low waypoint, wait for the cyan gauge and the
+// arrival, then validate the dry station and start the dry hold.
+type waterStaleScript struct {
+    label         string
+    checkID       string
+    game          gameSender
+    tracker       *state.Bot
+    obs           *waterBotObservation
+    setHoldCancel func(context.CancelFunc)
+    hold          func(context.Context)
+}
+
+// runWaterStaleScript executes the shared stale entry steps.
+func runWaterStaleScript(
+    ctx context.Context, test *Test, script waterStaleScript,
 ) error {
-    err := sess.game.WalkTo(waterReproMoveX, waterReproMoveY,
+    err := script.game.WalkTo(waterReproMoveX, waterReproMoveY,
         waterReproLowZ)
     if err != nil {
         return fmt.Errorf("walk low: %w", err)
     }
-    sess.obs.notifyEvent(time.Now(), "walk-low", fmt.Sprintf(
+    script.obs.notifyEvent(time.Now(), "walk-low", fmt.Sprintf(
         "target=(%d,%d,%d)", waterReproMoveX, waterReproMoveY,
         waterReproLowZ))
-    if !waitWaterBreathGauge(ctx, sess.obs) {
-        test.updateCheck(waterReproCheckGauge, false,
+    if !waitWaterBreathGauge(ctx, script.obs) {
+        test.updateCheck(script.checkID, false,
             "no cyan gauge after the low move")
 
         return errors.New("the low move did not start the cyan gauge")
     }
-    snap := sess.obs.snapshot()
-    test.updateCheck(waterReproCheckGauge, true, fmt.Sprintf(
+    snap := script.obs.snapshot()
+    test.updateCheck(script.checkID, true, fmt.Sprintf(
         "cyan gauge %d ms", snap.gaugeMax))
     test.appendLog(fmt.Sprintf(
-        "water-breath-repro: cyan gauge started max=%d ms",
-        snap.gaugeMax))
-    if !waitWaterBreathArrival(ctx, sess.tracker, waterReproMoveX,
+        "%s: cyan gauge started max=%d ms",
+        script.label, snap.gaugeMax))
+    if !waitWaterBreathArrival(ctx, script.tracker, waterReproMoveX,
         waterReproMoveY, waterReproLowZ) {
         return errors.New("the low move did not reach the waypoint")
     }
-    if err := sess.game.ClaimValidatePosition(waterReproMoveX,
+    if err := script.game.ClaimValidatePosition(waterReproMoveX,
         waterReproMoveY, waterReproDryZ, 0); err != nil {
         return fmt.Errorf("dry validate: %w", err)
     }
-    sess.obs.notifyEvent(time.Now(), "verify-dry", fmt.Sprintf(
+    script.obs.notifyEvent(time.Now(), "verify-dry", fmt.Sprintf(
         "pos=(%d,%d,%d)", waterReproMoveX, waterReproMoveY,
         waterReproDryZ))
     test.appendLog(fmt.Sprintf(
-        "water-breath-repro: dry validate sent pos=(%d,%d,%d)",
-        waterReproMoveX, waterReproMoveY, waterReproDryZ))
+        "%s: dry validate sent pos=(%d,%d,%d)",
+        script.label, waterReproMoveX, waterReproMoveY, waterReproDryZ))
     holdCtx, cancelHold := context.WithCancel(ctx)
-    sess.holdCancel = cancelHold
-    go holdWaterReproDry(holdCtx, sess)
+    script.setHoldCancel(cancelHold)
+    go script.hold(holdCtx)
 
     return nil
+}
+
+// runWaterReproScript walks to the low waypoint, then validates dry terrain.
+func runWaterReproScript(
+    ctx context.Context, test *Test, sess *waterReproSession,
+) error {
+    return runWaterStaleScript(ctx, test, waterStaleScript{
+        label:   "water-breath-repro",
+        checkID: waterReproCheckGauge,
+        game:    sess.game,
+        tracker: sess.tracker,
+        obs:     sess.obs,
+        setHoldCancel: func(cancel context.CancelFunc) {
+            sess.holdCancel = cancel
+        },
+        hold: func(holdCtx context.Context) {
+            holdWaterReproDry(holdCtx, sess)
+        },
+    })
 }
 
 // holdWaterReproDry keeps reporting the dry station like an idle client.
