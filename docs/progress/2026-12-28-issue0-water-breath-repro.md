@@ -84,7 +84,23 @@ multi-bot scenario starting from the elven village in varied states.
   dry vs zone classification, counters, copies and samples.
 - Next: build the broad multi-bot water breath observation scenario.
 
+### 2026-12-28 - broad live matrix scenario
+
+- Added the `water-breath` scenario (water_breath.go): up to 100 bots
+  (SWARM_WATER_BREATH_BOTS, default 34) on accounts temp27..temp29,
+  temp54..temp88, temp93..temp98, temp100..temp155 in varied elven
+  village states: database low-Z dry spawns, low-Z lake spawns, dry
+  controls, raw vertical low moves followed by a dry ValidatePosition,
+  and pinned grid/navmesh farm route bots (cells 190/193/229, 315/327/
+  337/343/367/384/334/335). Each bot gets a per-account raw packet tap
+  feeding the water observation; the window samples vitals at 500 ms
+  and writes runs/water-breath-*.json with per-bot events and variant
+  summary. Scenario timeout stays under 10 minutes by default.
+- Unit tests pin accounts, variant coverage, reset shapes, timeout and
+  report checks; registered in the scenario table and temp allowlist.
+- Next: run the live broad matrix against the running stack (no server
+  restart) and inspect the JSON report.
+
 ## Status
 
-In progress: observation seam committed; building the broad live
-scenario next.
+In progress: broad matrix committed; running it live next.

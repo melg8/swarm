@@ -157,7 +157,7 @@ var farmEfficiencyTriples = []farmEfficiencyTriple{
         Gear: farmEfficiencyGearTop, Party: false, Pinned: true,
         Accounts: [3]string{"temp51", "temp52", "temp53"},
         Cells: [3]string{
-            "elven-hex-190", "elven-hex-193", "elven-hex-229",
+            waterCell190, waterCell193, waterCell229,
         },
     },
 }

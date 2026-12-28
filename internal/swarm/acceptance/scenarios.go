@@ -665,6 +665,31 @@ func Definitions() []TestDef {
                 "echo and the ping answers.",
             Scenario: proxyRelayScenario,
         },
+        {
+            ID:      waterBreathScenarioID,
+            Title:   "water breath · the broad elven matrix",
+            Account: waterBreathPrimaryAccount,
+            Timeout: waterBreathTimeout(),
+            Description: "Start: up to 100 fresh elven fighters " +
+                "(SWARM_WATER_BREATH_BOTS, default 34, cap 100; " +
+                "accounts temp27 through temp155 clear of the " +
+                "other scenarios) wake in the varied elven village " +
+                "states: database low Z spawns on dry ground and in " +
+                "the lake, dry controls, raw vertical low moves " +
+                "followed by a dry ValidatePosition, and pinned " +
+                "farm route bots on the grid and the navmesh. Flow: " +
+                "the per bot raw packet tap folds the cyan " +
+                "SetupGauge, SystemMessage 297, the outgoing " +
+                "MoveToLocation and ValidatePosition packets, the " +
+                "geodata terrain class and the tracker vitals over " +
+                "the shared window (SWARM_WATER_BREATH_MINUTES, " +
+                "default 3.6 minutes) into a JSON report under " +
+                "runs/. Pass: every bot entered, the window held, " +
+                "the report landed, and dry ground breath damage " +
+                "and a dry breath death were observed - the " +
+                "confirmation of the stale water gauge cause.",
+            Scenario: waterBreathScenario,
+        },
     }
 }
 
