@@ -10,6 +10,7 @@ import (
     "testing"
     "time"
 
+    "github.com/melg8/swarm/internal/swarm/pathfind"
     "github.com/melg8/swarm/internal/swarm/state"
     "github.com/stretchr/testify/require"
 )
@@ -74,6 +75,31 @@ func TestBreathRecoveryPushesDryThenTriggersAndClears(t *testing.T) {
     require.False(t, loop.tickBreathRecovery())
     require.Len(t, game.validations, 1)
     require.Equal(t, 1, game.stopMoves)
+}
+
+// TestBreathRecoveryResolvesTheDryDeckAboveTheTrackedBed pins the multilayer
+// cell of the stale waypoint: the tracked Z still names the low waypoint, so
+// the closest layer is the underwater bed; the recovery falls back to the dry
+// surface layer (closest to 0) instead of treating the gauge as genuine water.
+func TestBreathRecoveryResolvesTheDryDeckAboveTheTrackedBed(t *testing.T) {
+    nav := &fakeNavigator{heightForRef: func(refZ int16) int16 {
+        if refZ < pathfind.WaterLevel {
+            return -3912
+        }
+
+        return -2992
+    }}
+    loop, game, bot, _ := newBreathTestLoop(t, nav)
+    bot.ApplyBreathGauge(true, 90000*time.Millisecond)
+
+    require.True(t, loop.tickBreathRecovery(),
+        "the dry surface above the tracked bed drives recovery")
+    require.Equal(t, 2, nav.closestCalls,
+        "the bed query is followed by the surface query")
+    require.Equal(t, int16(0), nav.closestRefZ,
+        "the fallback asks the surface layer nearest 0")
+    require.Len(t, game.validations, 1)
+    require.Equal(t, [3]int32{44984, 46944, -2992}, game.validations[0])
 }
 
 func TestBreathRecoveryRetriesUntilTheGaugeClears(t *testing.T) {

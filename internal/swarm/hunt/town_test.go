@@ -27,6 +27,10 @@ type fakeNavigator struct {
     // (zero: the lookup fails and the self height stays).
     height    int16
     heightErr bool
+    // heightForRef overrides the ClosestHeight answer by reference z (a
+    // multilayer water cell answers the bed near the low waypoint Z and the
+    // dry surface near 0).
+    heightForRef func(refZ int16) int16
     // closestCalls records the ClosestHeight queries (the destination
     // deck resolution contract of the trip return, see
     // startReturnSegment).
@@ -244,6 +248,9 @@ func (f *fakeNavigator) ClosestHeight(x, y float64, refZ int16) (int16, error) {
     f.closestCalls++
     if f.heightErr {
         return 0, errors.New("no geodata")
+    }
+    if f.heightForRef != nil {
+        return f.heightForRef(refZ), nil
     }
 
     return f.height, nil

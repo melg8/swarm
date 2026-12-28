@@ -104,7 +104,19 @@ least one revalidation trigger, a clear on dry ground held through a
 Unit tests pin the scenario contract, trigger classification and the
 observer counter; the whole acceptance package test passes.
 
+### 2026-12-28 06:45 UTC - resolve the dry deck above the tracked bed
+
+The first live `water-breath-fix` run sent no recovery trigger: the
+tracker held the low waypoint Z (-3848) after the dry ValidatePosition,
+so `ClosestHeight(x, y, -3848)` resolved the underwater bed (-3912,
+below `WaterLevel = -3780`) and the recovery treated the stale gauge as
+genuine water. The recovery now tries the tracked Z first and falls
+back to the surface layer nearest 0 (-2992 at the waypoint station),
+still requiring a height at or above `WaterLevel`. A unit test pins the
+multilayer cell fallback.
+
 ## Status
 
-In progress. Next: build the binary and run `water-breath-fix` live
-against the existing stack, then record the pass and finish the docs.
+In progress. Next: run `water-breath-fix` live against the existing
+stack after the dry deck fallback, then record the pass and finish the
+docs.

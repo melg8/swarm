@@ -35,6 +35,25 @@ func (l *Loop) resetBreath() {
     }
 }
 
+// breathDryHeight resolves the dry deck at the tracked XY. The tracked Z can
+// still hold the low water waypoint after the server adopted the dry client Z
+// without a broadcast, and the layer closest to that low Z is the underwater
+// bed (below WaterLevel). Try the tracked deck first, then the surface layer
+// nearest 0 where the dry ground of the cell sits.
+func (l *Loop) breathDryHeight(x, y, z int32) (int16, bool) {
+    height, err := l.navigator.ClosestHeight(
+        float64(x), float64(y), int16(z))
+    if err == nil && height >= pathfind.WaterLevel {
+        return height, true
+    }
+    height, err = l.navigator.ClosestHeight(float64(x), float64(y), 0)
+    if err != nil || height < pathfind.WaterLevel {
+        return 0, false
+    }
+
+    return height, true
+}
+
 // tickBreathRecovery answers a cyan water breath gauge that stays active over
 // dry geodata: the server cached WATER membership after the character left the
 // cuboid (docs/hunting.md). It pushes the dry geodata height of the current XY
@@ -61,9 +80,8 @@ func (l *Loop) tickBreathRecovery() bool {
     if !ok {
         return false
     }
-    height, err := l.navigator.ClosestHeight(
-        float64(x), float64(y), int16(z))
-    if err != nil || height < pathfind.WaterLevel {
+    height, ok := l.breathDryHeight(x, y, z)
+    if !ok {
         l.resetBreath()
 
         return false
