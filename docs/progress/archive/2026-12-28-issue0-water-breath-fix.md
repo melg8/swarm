@@ -1,4 +1,4 @@
-# The water breath gauge fix (status: in progress)
+# The water breath gauge fix (status: complete)
 
 Started 2026-12-28, branch feature/water-breath-repro, issue #0 (no board
 issue yet).
@@ -133,7 +133,17 @@ start clean, cyan gauge 90000 ms started, one recovery trigger, one
 gauge clear on dry ground with no reactivation, zero breath hits and
 the character alive online with the tracked gauge cleared.
 
+### 2026-12-28 06:47 UTC - record the water breath fix
+
+Updated `docs/hunting.md` with the bot side recovery rules, the dry
+deck fallback, the trigger and retry timing and the three acceptance
+scenarios, and added the round record
+`docs/devlog/2026-12-28-issue0-water-breath-fix.md`. The live
+`water-breath-fix` run passed in 17.485 s on the existing stack and
+the progress fragment is archived.
+
 ## Status
 
-In progress. Next: record the fix in the docs and devlog, archive this
-fragment and push.
+Complete. Live acceptance `water-breath-fix` passed all seven checks
+in 17.485 s on the unmodified stack; the fix is documented and
+archived.

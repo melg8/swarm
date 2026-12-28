@@ -1928,10 +1928,25 @@ The short form:
   cancels - so a character that entered the water zone through a low Z
   spawn or a low Z move keeps the cyan gauge on dry terrain, the
   damage lands at dry geodata coordinates and the gauge never clears
-  until death. The acceptance scenarios `water-breath` (broad matrix)
-  and `water-breath-repro` (minimal deterministic reproduction) pin
-  the observation; the round measurements live in
-  `docs/devlog/2026-12-28-issue0-water-breath-repro.md`. The grid and
+  until death. The bot side recovery (`hunt.Loop.tickBreathRecovery`,
+  ahead of the manual and idle command phases) notices the active cyan
+  gauge on dry geodata and forces the server revalidation: the dry
+  deck height resolves through the tracked Z first and then the
+  surface layer nearest 0 when the tracker still holds the low
+  waypoint Z, and only a height at or above `pathfind.WaterLevel`
+  counts as dry. It pushes that height through `ValidatePositionAt`,
+  then sends a same-point mouse `MoveToLocation` (`StopMoveTrigger`)
+  500 ms later, retrying the cycle every 2 s until the gauge clears;
+  the trigger's `ActionFailed` is recorded as a non-walk request and
+  the stale `moveAt`/`moveStartAt` are cleared so the refusal never
+  latches a false refused click. A nil navigator, a missing height or
+  genuinely wet ground is left alone. The server `stopMove` broadcast
+  carries the dry Z and corrects the stale tracker Z. The acceptance
+  scenarios `water-breath` (broad matrix), `water-breath-repro`
+  (minimal deterministic reproduction) and `water-breath-fix` (live
+  recovery pass) pin the behavior; the round measurements live in
+  `docs/devlog/2026-12-28-issue0-water-breath-repro.md` and
+  `docs/devlog/2026-12-28-issue0-water-breath-fix.md`. The grid and
   navmesh hunt routes of the tested farm configuration stayed above
   z -3780 and never sent a low Z move in the broad run.
 - Path layer selection: the trip segments navigate through the
