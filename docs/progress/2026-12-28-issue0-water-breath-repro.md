@@ -76,6 +76,12 @@ multi-bot scenario starting from the elven village in varied states.
   a multi-bot scenario can observe raw packets of every account (the run
   log only covers the scenario's own `Account`).
 - Unit tests: gauge decoder colors/truncation and the tap registry.
+- `acceptance/water_breath_observe.go` folds per-bot raw packets
+  (cyan SetupGauge start/clear, SystemMessage 297 hits, outgoing
+  MoveToLocation/ValidatePosition with zone and low Z counters, terrain
+  dry classification via the geodata engine, tracker vitals samples) into
+  a JSON-ready snapshot; unit tests cover boundaries, real packet bytes,
+  dry vs zone classification, counters, copies and samples.
 - Next: build the broad multi-bot water breath observation scenario.
 
 ## Status
