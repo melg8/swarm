@@ -702,11 +702,11 @@ func Definitions() []TestDef {
                 "the elven water cuboid, the cyan breath gauge " +
                 "starts, and the bot keeps validating the dry " +
                 "terrain Z (-2992) at that same spot until it dies " +
-                "or five minutes pass. Pass: the cyan gauge started, " +
-                "never cleared while the bot stood on dry terrain, " +
-                "the breath damage landed on dry ground and killed " +
-                "the character - every check passing is the bug " +
-                "reproduced.",
+                "or five minutes pass. Pass: the cyan gauge started " +
+                "on the low move, stayed active at the dry station " +
+                "through the dry breath hits, the breath damage " +
+                "landed on dry ground and killed the character - " +
+                "every check passing is the bug reproduced.",
             Scenario: waterReproScenario,
         },
     }

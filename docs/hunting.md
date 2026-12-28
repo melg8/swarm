@@ -1906,6 +1906,34 @@ The short form:
   with the passed markers, the TARGET marker on the current waypoint
   and the destination - for exactly this class of debugging (see
   docs/webui.md).
+- The water breath gauge and the stale water state (the 2026-12-28
+  water breath round): the C1 water zone `21_19_water1` covers the
+  elven region box x `[32768, 60672)`, y `[32767, 65535)`,
+  z `[-4780, -3780]` (x and y upper bound exclusive) and
+  `General.ini AllowWater = True`. `Player.revalidateZone(force)`
+  revalidates the zones only when forced (spawn, teleport, `stopMove`
+  at a location, `EnterWorld`, movement arrival) or when the 3D
+  distance from the last validation reached 100 units; it runs
+  `checkWaterState()`, which starts the breath task inside the cached
+  water zone: `SetupGauge(color 2, 60000 * BREATH / 100)` = 90000 ms
+  for the elven fighter base breath 150, then `WaterTask` deals
+  `max(1, maxHp / 100)` damage with SystemMessage 297 first 90 s later
+  and every second after. A character that stands in water does not
+  survive it: one percent of max HP per second kills a level 15
+  fighter about 4.5 minutes after entering (natural HP regeneration
+  offsets part of the damage). The stale state that reports the bug:
+  `ValidatePosition` never revalidates zones (inside water it adopts
+  the client Z and keeps the cached zone), the movement tick bypasses
+  the region zone update, and a `MoveToLocation` to the same point
+  cancels - so a character that entered the water zone through a low Z
+  spawn or a low Z move keeps the cyan gauge on dry terrain, the
+  damage lands at dry geodata coordinates and the gauge never clears
+  until death. The acceptance scenarios `water-breath` (broad matrix)
+  and `water-breath-repro` (minimal deterministic reproduction) pin
+  the observation; the round measurements live in
+  `docs/devlog/2026-12-28-issue0-water-breath-repro.md`. The grid and
+  navmesh hunt routes of the tested farm configuration stayed above
+  z -3780 and never sent a low Z move in the broad run.
 - Path layer selection: the trip segments navigate through the
   Navigator's mesh corridor search (FindPathApproach) and the segment
   approach radius. The avoiding form (FindPathApproachAvoiding) stays

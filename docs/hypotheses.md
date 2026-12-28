@@ -54,7 +54,14 @@ conversation or in a commit message: it lives in this registry.
   stack and record the `SetupGauge` packet, the breath damage
   message, the observed swim speed and any `ValidateLocation`
   correction.
-- Status: open.
+- Status: verified 2026-12-28 by the Mobius C1 source read (the
+  mechanisms above) and the live `water-breath` acceptance run: deep
+  water starts the 90000 ms cyan gauge and the 1% max HP damage
+  after 90 s and kills the level 15 character in about 4.5 minutes,
+  so sustained deep water is not survivable; the minimal reproduction
+  is `water-breath-repro`. The swim speed itself stays unmeasured;
+  see docs/hunting.md (the water breath gauge and the stale water
+  state) and docs/devlog/2026-12-28-issue0-water-breath-repro.md.
 
 ### H-002: the gatekeeper teleport graph
 

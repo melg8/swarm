@@ -19,7 +19,7 @@ import (
 // box, walks 400 units horizontally to a low Z waypoint inside the cuboid
 // (the cyan breath gauge starts), then validates and keeps reporting the dry
 // terrain Z at that same spot. The server keeps the cached WATER state, the
-// gauge never clears on dry ground, the 1% breath damage ticks and the
+// gauge stays active on dry ground, the 1% breath damage ticks until the
 // character dies - every check passing is the bug reproduced.
 
 const (

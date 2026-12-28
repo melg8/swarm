@@ -140,7 +140,48 @@ multi-bot scenario starting from the elven village in varied states.
   Registered in the scenario table, allowlisted in the temp account test,
   with geometry/contract unit tests.
 
+### 2026-12-28 - broad live run 2 passed (exit 0)
+
+- Run 2 (34 bots, 5.0 min window, report
+  `runs/water-breath-20261228-060314.json`, 5m34s total, exit 0):
+  - 34/34 online; 10 gauge bots; 8 dry breath bots; 8 dry deaths.
+  - `db-low-dry-idle` (4/4): gauge from EnterWorld, 163-165 dry
+    breath hits, all four died at ~4.5 min after the gauge started
+    (`gauge-clear` at death).
+  - `db-low-lake-idle` (2/2): gauge from EnterWorld, 165-166 zone
+    breath hits, one dead, the other at 0.8% HP at the window end.
+  - `db-dry-control-idle` (2/2): no gauge, no damage.
+  - `raw-vertical-dry-validate` (4/4): the 400-unit low move started
+    the gauge ~5 s after the click, the dry validate hold kept 308-311
+    dry validations per bot, 162-165 dry breath hits, all four died
+    ~252-258 s after the gauge started.
+  - `farm-grid-pin` and `farm-navmesh-pin` (11+11): zero gauge, zero
+    low moves, zero low validates - the pinned routes stayed dry.
+- Hypotheses: H-001 closed with the verified gauge/damage facts;
+  `docs/hunting.md` gained the water breath and stale water state
+  facts; devlog fragment `docs/devlog/2026-12-28-issue0-water-breath-repro.md`
+  written.
+- Minimal repro `water-breath-repro` built and launched live against
+  the running stack; waiting for the dry death result.
+
+### 2026-12-28 - minimal repro live run passed (exit 0)
+
+- `water-breath-repro` live run (acceptance log
+  `logs/acceptance/water-breath-repro-20261228-060334-28400-1.log`):
+  passed all 6 checks in 4m24.854s, exit 0:
+  - dry start: `gaugeStarts=0`, terrain -2648, dry.
+  - low move started the cyan gauge 90000 ms at +11.8 s.
+  - dry `ValidatePosition` held `(44984,46944,-2992)` (geodata terrain
+    -2992) every second.
+  - gauge active (`clears=0`) through 164 dry breath hits, 492 damage.
+  - death 253085 ms after the gauge started, hp 0.0%.
+- Docs: devlog fragment
+  `docs/devlog/2026-12-28-issue0-water-breath-repro.md`,
+  `docs/hunting.md` water breath and stale water facts, H-001 verified;
+  scenario description wording aligned with the pass contract.
+
 ## Status
 
-In progress: broad run 2 running; minimal repro scenario committed next,
-then live verification of it.
+Completed: broad matrix confirmed the cause; the minimal deterministic
+`water-breath-repro` passes with the bug reproduced; docs committed and
+the progress fragment archived.
