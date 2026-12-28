@@ -140,15 +140,25 @@ func prepareWaterRepro(m *Manager, test *Test) error {
 
 // waterReproSession is the live raw session of the reproduction.
 type waterReproSession struct {
-    game    *connection.GameClient
-    tracker *state.Bot
-    obs     *waterBotObservation
-    cancel  context.CancelFunc
-    done    chan struct{}
+    game       *connection.GameClient
+    tracker    *state.Bot
+    obs        *waterBotObservation
+    cancel     context.CancelFunc
+    holdCancel context.CancelFunc
+    done       chan struct{}
+}
+
+// stopHold stops the dry ValidatePosition hold loop.
+func (s *waterReproSession) stopHold() {
+    if s.holdCancel != nil {
+        s.holdCancel()
+        s.holdCancel = nil
+    }
 }
 
 // close stops the session and closes the transport.
 func (s *waterReproSession) close() {
+    s.stopHold()
     s.cancel()
     select {
     case <-s.done:
@@ -203,7 +213,8 @@ func openWaterReproSession(
     }()
 
     return &waterReproSession{
-        game: game, tracker: tracker, obs: obs, cancel: cancel, done: done,
+        game: game, tracker: tracker, obs: obs, cancel: cancel,
+        holdCancel: nil, done: done,
     }, nil
 }
 
@@ -302,7 +313,7 @@ func runWaterReproScript(
         "water-breath-repro: dry validate sent pos=(%d,%d,%d)",
         waterReproMoveX, waterReproMoveY, waterReproDryZ))
     holdCtx, cancelHold := context.WithCancel(ctx)
-    defer cancelHold()
+    sess.holdCancel = cancelHold
     go holdWaterReproDry(holdCtx, sess)
 
     return nil
