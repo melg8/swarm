@@ -1,0 +1,72 @@
+# The water breath bar repro (status: in progress)
+
+Started 2026-12-28, branch feature/water-breath-repro, issue #0 (no board
+issue yet).
+
+## Goal
+
+Build an acceptance scenario for the reported default farm run
+(`run_default_swarm.bat`): a solo fighter leaving the elven village
+sometimes gets the cyan water breath gauge, the gauge never clears even on
+dry coordinates, and the character dies from the periodic breath damage.
+First run a broad scenario with up to 100 characters in varied states and
+paths around the elven village to catch the cause; after the cause is
+confirmed leave a minimal deterministic reproducing scenario.
+
+Acceptance: the broad scenario runs in at most 10 minutes on the live
+stack, captures the breath gauge (SetupGauge color 2), the breath damage
+SystemMessage and the death at dry coordinates, and identifies the exact
+trigger; the minimal scenario reproduces the same failure without the
+matrix. The stack is already running and must not be restarted or
+modified. The server stays the reference; any fix is on the bot side.
+
+## Context
+
+- Reported launcher: `run_default_swarm.bat` runs `configs/farm.json`,
+  three solo fighters pinned to `elven-hex-190`, `elven-hex-193`,
+  `elven-hex-229` at farmLevel 18 (temp accounts test1..test3 in the
+  swarm; the acceptance scenarios use temp accounts).
+- Server-side water facts (read from the C1 Mobius sources):
+  - `water.xml` `21_19_water1` is a huge cuboid over the elven village XY
+    area: x `[32768,60672)`, y `[32767,65535)`, z `[-4780,-3780]`.
+    The elven ground sits above -3780; the water surface is -3780.
+  - `Player.checkWaterState` starts the `WaterTask` and sends
+    `SetupGauge(objectId, 2, timeInWater)` when `isInsideZone(WATER)`;
+    otherwise `stopWaterTask()` cancels and sends `SetupGauge(objectId, 2,
+    0)`.
+  - `WaterTask` damages `max(1, maxHp/100)` every second and sends
+    `YOU_RECEIVED_S1_DAMAGE_BECAUSE_YOU_WERE_UNABLE_TO_BREATHE`; it never
+    checks zone or alive state, so a missed stop keeps damaging.
+  - `ZoneRegion.revalidateZones` skips while `isTeleporting()`;
+    `Creature.setXYZ` revalidates the new zone region before updating the
+    position; `Player.revalidateZone(false)` gates the zone check on 100
+    units from `_lastZoneValidateLocation`; `ValidatePosition` adopts the
+    client Z unconditionally while the player is in water.
+- Bot-side facts:
+  - `connection/game_apply.go` `applySetupGauge` only forwards the RED
+    bow gauge (color 1) to the tracker; color 2 is parsed and dropped.
+  - `connection/game_move.go` `validatePosition` echoes the tracker
+    `SelfPosition()` every second when changed (15 s idle); `WalkTo` uses
+    mouse mode, `CursorKeyWalkTo`/`ClaimValidatePosition` drive the cursor
+    key escape and gate the echo ticker.
+  - `acceptance/botlog/decode_recv.go` does not decode 0x85 SetupGauge or
+    the breath SystemMessage text today; the broad scenario will need a
+    tap/decoder to observe them.
+- Branch `feature/farm-efficiency-acceptance` at `f11e43c8`; prior
+  farm-efficiency round is in `docs/progress/archive/`. Untracked `runs/`
+  scratch files are pre-existing and stay untouched.
+
+## Progress
+
+### 2026-12-28 - start the water breath repro round
+
+Created branch `feature/water-breath-repro`, recorded the server and bot
+water facts above, and opened the task fragment.
+
+Next: inspect the remaining bot movement and acceptance plumbing, then add
+scenario-only SetupGauge/SystemMessage observation and the broad
+multi-bot scenario starting from the elven village in varied states.
+
+## Status
+
+In progress: designing the broad live observation scenario.
