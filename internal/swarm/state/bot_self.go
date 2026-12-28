@@ -147,6 +147,17 @@ func (b *Bot) SelfBowCycle() (time.Time, time.Duration) {
     return b.char.BowCycleAt, b.char.BowCycle
 }
 
+// SelfBreathGauge returns whether the cyan water breath gauge is active and
+// its announced max breath time (zero when cleared): the hunt recovery reads
+// an active gauge over dry geodata as the stale cached water state (see
+// CharacterState.BreathGaugeActive).
+func (b *Bot) SelfBreathGauge() (bool, time.Duration) {
+    b.mu.RLock()
+    defer b.mu.RUnlock()
+
+    return b.char.BreathGaugeActive, b.char.BreathGaugeMax
+}
+
 // SelfWalking reports whether the character moves right now: the fresh window
 // guards against a lost stop packet, where the flag claims motion without an
 // update for seconds.

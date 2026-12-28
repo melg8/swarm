@@ -43,12 +43,30 @@ func TestParseSetupGaugePacket(t *testing.T) {
     t.Run("other gauges are not the bow cycle", func(t *testing.T) {
         p := NewSetupGaugePacket()
         require.NoError(t, ParseSetupGaugePacket(p,
-            buildSetupGauge(2, 60000, 60000)))
+            buildSetupGauge(gaugeColorCyan, 60000, 60000)))
         require.False(t, p.IsBowCycle(), "the water breath is no shot")
         p = NewSetupGaugePacket()
         require.NoError(t, ParseSetupGaugePacket(p,
             buildSetupGauge(gaugeColorRed, 0, 0)))
         require.False(t, p.IsBowCycle(), "an empty red gauge is no cycle")
+    })
+
+    t.Run("cyan breath gauge", func(t *testing.T) {
+        p := NewSetupGaugePacket()
+        require.NoError(t, ParseSetupGaugePacket(p,
+            buildSetupGauge(gaugeColorCyan, 90000, 90000)))
+        require.True(t, p.IsBreathGauge())
+        require.True(t, p.IsBreathActive())
+
+        require.NoError(t, ParseSetupGaugePacket(p,
+            buildSetupGauge(gaugeColorCyan, 0, 0)))
+        require.True(t, p.IsBreathGauge())
+        require.False(t, p.IsBreathActive(), "the clear gauge is inactive")
+
+        require.NoError(t, ParseSetupGaugePacket(p,
+            buildSetupGauge(gaugeColorRed, 90000, 90000)))
+        require.False(t, p.IsBreathGauge())
+        require.False(t, p.IsBreathActive())
     })
 
     t.Run("wrong packet id", func(t *testing.T) {

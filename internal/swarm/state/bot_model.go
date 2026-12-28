@@ -114,10 +114,18 @@ type CharacterState struct {
     // kite reads it over the pAtkSpd formula, because ATK_SPD is not
     // rebroadcast after a relogin until the gear changes (see
     // docs/kite_timing_findings.md).
-    BowCycleAt  time.Time
-    BowCycle    time.Duration
-    CurrentLoad int32
-    MaxLoad     int32
+    BowCycleAt time.Time
+    BowCycle   time.Duration
+    // BreathGaugeActive, BreathGaugeAt and BreathGaugeMax record the cyan
+    // SetupGauge of the water breath: the server starts it on entering the
+    // water cuboid and clears it with a zero gauge on leaving. The hunt
+    // recovery reads an active gauge over dry geodata as the stale cached
+    // water state (docs/hunting.md).
+    BreathGaugeActive bool
+    BreathGaugeAt     time.Time
+    BreathGaugeMax    time.Duration
+    CurrentLoad       int32
+    MaxLoad           int32
 }
 
 func newCharacterState() CharacterState {
@@ -166,6 +174,9 @@ func newCharacterState() CharacterState {
         PAtk:                0,
         BowCycleAt:          time.Time{},
         BowCycle:            0,
+        BreathGaugeActive:   false,
+        BreathGaugeAt:       time.Time{},
+        BreathGaugeMax:      0,
         CurrentLoad:         0,
         MaxLoad:             0,
     }

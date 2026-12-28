@@ -12,11 +12,13 @@ import (
 
 const SetupGaugePacketID = 0x85
 
-// gaugeColorRed is the RED gauge color of the SetupGauge packet (the
-// SetupGauge.RED constant of the Mobius server; the other colors are
-// BLUE 0 for skill casts, CYAN 2 for the water breath and 3 for the
-// feed bar of a mount). Only the red gauge carries a bow cycle.
-const gaugeColorRed = 1
+// SetupGauge colors of the Mobius server: BLUE 0 for skill casts, RED 1
+// for the bow shot cycle, CYAN 2 for the water breath and 3 for the
+// mount feed bar.
+const (
+    gaugeColorRed  = 1
+    gaugeColorCyan = 2
+)
 
 // SetupGaugePacket announces a gauge bar of the played character. The packet
 // carries no object id (it goes only to the affected client), so every parsed
@@ -51,4 +53,16 @@ func ParseSetupGaugePacket(p *SetupGaugePacket, data []byte) error {
 // IsBowCycle reports whether the gauge is the red bow shot gauge.
 func (p *SetupGaugePacket) IsBowCycle() bool {
     return p.Color == gaugeColorRed && p.Max > 0
+}
+
+// IsBreathGauge reports whether the gauge is the cyan water breath bar.
+func (p *SetupGaugePacket) IsBreathGauge() bool {
+    return p.Color == gaugeColorCyan
+}
+
+// IsBreathActive reports whether the cyan gauge starts or holds the breath
+// window: the server sends the remaining breath time on entering water and
+// a zero gauge on leaving it (docs/hunting.md).
+func (p *SetupGaugePacket) IsBreathActive() bool {
+    return p.IsBreathGauge() && p.Current > 0
 }

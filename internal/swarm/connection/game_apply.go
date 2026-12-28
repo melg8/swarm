@@ -257,10 +257,10 @@ func (gc *GameClient) applyStatusUpdate(payload []byte) {
     }
 }
 
-// applySetupGauge hands the bow cycle timing to the tracker: the RED gauge is
-// the bow shot commit and its max is the exact disable window the kite retreat
-// plans against. The other gauge colors (skill casts, the water breath, the
-// mount feed) carry no bow timing.
+// applySetupGauge hands the RED bow cycle and the CYAN water breath gauge to
+// the tracker: the red max is the bow disable window the kite retreat plans
+// against, the cyan start and clear drive the stale water gauge recovery. The
+// other colors (skill casts, the mount feed) carry no tracked timing.
 func (gc *GameClient) applySetupGauge(payload []byte) {
     if err := fromgameserver.ParseSetupGaugePacket(
         &gc.setupGauge, payload); err != nil {
@@ -268,9 +268,19 @@ func (gc *GameClient) applySetupGauge(payload []byte) {
 
         return
     }
-    if gc.tracker != nil && gc.setupGauge.IsBowCycle() {
+    if gc.tracker == nil {
+        return
+    }
+    if gc.setupGauge.IsBowCycle() {
         gc.tracker.ApplyShotGauge(
             time.Duration(gc.setupGauge.Max) * time.Millisecond)
+
+        return
+    }
+    if gc.setupGauge.IsBreathGauge() {
+        gc.tracker.ApplyBreathGauge(
+            gc.setupGauge.IsBreathActive(),
+            time.Duration(gc.setupGauge.Max)*time.Millisecond)
     }
 }
 

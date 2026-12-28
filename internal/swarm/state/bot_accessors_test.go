@@ -652,6 +652,26 @@ func TestApplyAutoAttackFlagsTrackSelfAndUnknown(t *testing.T) {
 // store: the RED SetupGauge carries the exact disable window of the
 // shot it commits, and the kite retreat reads it through
 // SelfBowCycle. A non positive cycle is not a shot.
+func TestBreathGaugeRecordsTheWaterBreath(t *testing.T) {
+    bot := NewBot("acc1")
+    bot.SetCharacter("unittest1", 100, 18, 45000, 50000, -3500, 50, 30)
+    active, window := bot.SelfBreathGauge()
+    require.False(t, active)
+    require.Zero(t, window)
+
+    startAt := time.Now()
+    bot.ApplyBreathGaugeAt(true, 90000*time.Millisecond, startAt)
+    active, window = bot.SelfBreathGauge()
+    require.True(t, active)
+    require.Equal(t, 90000*time.Millisecond, window)
+
+    bot.ApplyBreathGaugeAt(false, 90000*time.Millisecond,
+        startAt.Add(time.Second))
+    active, window = bot.SelfBreathGauge()
+    require.False(t, active)
+    require.Zero(t, window, "the clear gauge drops the announced window")
+}
+
 func TestShotGaugeRecordsTheBowCycle(t *testing.T) {
     bot := NewBot("acc1")
     bot.SetCharacter("unittest1", 100, 18, 45000, 50000, -3500, 50, 30)

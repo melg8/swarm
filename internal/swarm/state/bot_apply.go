@@ -286,6 +286,28 @@ func (b *Bot) ApplyShotGaugeAt(cycle time.Duration, at time.Time) {
     b.touch()
 }
 
+// ApplyBreathGauge records the cyan water breath SetupGauge: an active gauge
+// starts or holds the breath window with its max time, a zero gauge clears it.
+func (b *Bot) ApplyBreathGauge(active bool, window time.Duration) {
+    b.ApplyBreathGaugeAt(active, window, b.now())
+}
+
+// ApplyBreathGaugeAt is the timestamped twin of ApplyBreathGauge.
+func (b *Bot) ApplyBreathGaugeAt(
+    active bool, window time.Duration, at time.Time,
+) {
+    b.mu.Lock()
+    defer b.mu.Unlock()
+    b.char.BreathGaugeActive = active
+    b.char.BreathGaugeAt = at
+    if active {
+        b.char.BreathGaugeMax = window
+    } else {
+        b.char.BreathGaugeMax = 0
+    }
+    b.touch()
+}
+
 // ApplyAttackAt is the timestamped twin of ApplyAttack: the packet lands with
 // the given arrival time. The live session feeds time.Now through ApplyAttack;
 // the repro scenes backdate a shot to pin the boundary of the shot and fight

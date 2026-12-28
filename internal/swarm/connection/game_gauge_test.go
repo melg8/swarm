@@ -50,3 +50,33 @@ func TestSetupGaugeDispatchRecordsTheBowCycle(t *testing.T) {
         "a non bow gauge must not restamp the shot")
     require.Equal(t, cycle, cycle2)
 }
+
+// TestSetupGaugeDispatchRecordsTheBreathGauge pins the cyan gauge side of the
+// 0x85 dispatch: the start carries the 90000 ms breath window into the
+// tracker and the zero gauge clears it (docs/hunting.md).
+func TestSetupGaugeDispatchRecordsTheBreathGauge(t *testing.T) {
+    bot := state.NewBot("acc1")
+    client := &GameClient{
+        logger:     log.New(&testLogBuffer{}, "", 0),
+        tracker:    bot,
+        setupGauge: *fromgameserver.NewSetupGaugePacket(),
+    }
+    active, limit := bot.SelfBreathGauge()
+    require.False(t, active)
+    require.Zero(t, limit)
+
+    client.handleServerPacket(buildSetupGaugePayload(2, 90000, 90000))
+    active, limit = bot.SelfBreathGauge()
+    require.True(t, active)
+    require.Equal(t, 90000*time.Millisecond, limit)
+
+    client.handleServerPacket(buildSetupGaugePayload(2, 0, 0))
+    active, limit = bot.SelfBreathGauge()
+    require.False(t, active)
+    require.Zero(t, limit)
+
+    // A red bow gauge never touches the breath state.
+    client.handleServerPacket(buildSetupGaugePayload(1, 2965, 2965))
+    active, _ = bot.SelfBreathGauge()
+    require.False(t, active)
+}

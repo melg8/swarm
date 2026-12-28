@@ -1,0 +1,82 @@
+# The water breath gauge fix (status: in progress)
+
+Started 2026-12-28, branch feature/water-breath-repro, issue #0 (no board
+issue yet).
+
+## Goal
+
+Fix the bot side of the stale cyan water breath gauge: when a solo elven
+fighter leaves the water zone with a stale cached WATER membership, the
+server keeps the 90000 ms cyan SetupGauge and the one percent breath
+damage active on dry terrain until death. The bot must notice the active
+cyan gauge on dry geodata coordinates and force the server to revalidate
+the zone, while leaving a genuinely wet character alone.
+
+Acceptance: a live acceptance scenario under 10 minutes reproduces the
+stale entry path (low Z move, then a dry ValidatePosition at the dry
+station) with the real hunt loop running, sees the cyan gauge clear
+without dry breath damage or death, and the existing reproduction/scenario
+contracts stay green. The stack is already running and must not be
+restarted or modified; the server stays the reference.
+
+## Context
+
+- Reproduction round (completed, archived in
+  `docs/progress/archive/2026-12-28-issue0-water-breath-repro.md` and
+  `docs/devlog/2026-12-28-issue0-water-breath-repro.md`):
+  - `water-breath-repro` (temp89, raw session without the hunt loop)
+    passed: low move `(44984,46944,-3848)` started the cyan gauge, a
+    dry `ValidatePosition` at `(44984,46944,-2992)` kept it active,
+    164 dry breath hits killed the character 253 s after the gauge.
+  - Root cause: the C1 water cuboid caches WATER membership;
+    `ValidatePosition` inside cached water adopts client Z but never
+    revalidates zones; only movement >= 100 3D units from the last
+    zone validation, teleport, spawn or `stopMove(loc)` calls
+    `revalidateZone`.
+  - `MoveToLocation.runImpl` compares target and origin and calls
+    `player.stopMove(player.getLocation())` (which calls
+    `revalidateZone(true)` and `checkWaterState` -> `stopWaterTask` ->
+    `SetupGauge(color 2, 0)`) plus `ActionFailed` when both points are
+    identical.
+- Server packet handling (`ReadHandler`/`PacketExecutor`) runs packets on
+  a worker pool, so the dry `ValidatePosition` and the `MoveToLocation`
+  trigger must be separated in time and retried until the cyan gauge
+  clears.
+- Bot seams inspected:
+  - `packets/from_game_server/setup_gauge.go`: 0x85 `[color][current]
+    [max]`; currently only `IsBowCycle` (red color 1, max > 0).
+  - `connection/game_apply.go` `applySetupGauge` drops cyan gauges.
+  - `state` has no breath gauge field or accessor (bow cycle pattern is
+    `ApplyShotGauge`/`SelfBowCycle`).
+  - `connection/game_move.go` `validatePosition` echo ticker is gated by
+    `claimsOwnStream`; explicit recovery needs its own dry
+    ValidatePosition send and a same-target move trigger without the
+    impossible same-point rejection.
+  - `hunt/loop_phase.go` `tickContext` runs death/safety, logout,
+    command phase (manual/idle), party, errands, hunt. Recovery belongs
+    after logout and before the command phase so manual and idle
+    sessions recover too.
+  - A recovery trigger MoveToLocation records `move=True` in
+    `ApplyRequestSent` and answers `ActionFailed`; the loop must keep
+    its own `moveAt` clear so `refusalEvidence()` never latches a false
+    refused walk click.
+- Prior broad live runs and scratch files under `runs/` stay untouched.
+
+## Progress
+
+### 2026-12-28 03:31 UTC - observe the cyan water breath gauge
+
+Added the cyan (color 2) breath gauge helpers to the SetupGauge parser,
+the `BreathGaugeActive`/`BreathGaugeAt`/`BreathGaugeMax` character state,
+`ApplyBreathGauge`/`ApplyBreathGaugeAt`, `SelfBreathGauge` and the
+connection dispatch in `applySetupGauge`; red bow gauge dispatch stays
+unchanged. Unit tests cover the parser, state accessor and 0x85 dispatch
+(start 90000 ms, clear 0/0, red gauge untouched).
+
+Next: implement the hunt-side stale dry gauge recovery and its connection
+methods.
+
+## Status
+
+In progress. Next: recovery hook and connection explicit dry
+ValidatePosition/stop-move trigger, then the live fix acceptance scenario.
