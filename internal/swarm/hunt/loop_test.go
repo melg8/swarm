@@ -43,6 +43,8 @@ type fakeGame struct {
     walks        [][3]int32
     cursorWalks  [][3]int32
     claims       [][4]int32
+    validations  [][3]int32
+    stopMoves    int
     sits         int
     restarts     int
     destroys     [][2]int32
@@ -123,6 +125,28 @@ func (f *fakeGame) ClaimValidatePosition(
         return f.lastError
     }
     f.claims = append(f.claims, [4]int32{x, y, z, heading})
+
+    return nil
+}
+
+// ValidatePositionAt records the explicit dry position push of the stale
+// water breath recovery.
+func (f *fakeGame) ValidatePositionAt(x int32, y int32, z int32) error {
+    if f.lastError != nil {
+        return f.lastError
+    }
+    f.validations = append(f.validations, [3]int32{x, y, z})
+
+    return nil
+}
+
+// StopMoveTrigger records the same-point move trigger of the stale water
+// breath recovery.
+func (f *fakeGame) StopMoveTrigger() error {
+    if f.lastError != nil {
+        return f.lastError
+    }
+    f.stopMoves++
 
     return nil
 }

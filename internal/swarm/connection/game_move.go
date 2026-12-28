@@ -129,6 +129,58 @@ func (gc *GameClient) CursorKeyWalkTo(
     return nil
 }
 
+// ValidatePositionAt sends an explicit client position validation at the
+// given coordinates (ValidatePosition 0x48) without touching the echo ticker
+// state or the cursor key claims gate: the stale water breath recovery of the
+// hunt loop pushes the dry geodata height of the current XY to the server
+// before it forces a zone revalidation (docs/hunting.md).
+func (gc *GameClient) ValidatePositionAt(x int32, y int32, z int32) error {
+    if gc.tracker == nil {
+        return errors.New("failed to validate position: no tracker")
+    }
+    request := togameserver.NewValidatePositionPacket()
+    request.X = x
+    request.Y = y
+    request.Z = z
+    request.Heading = gc.tracker.SelfHeading()
+    if err := gc.sendPacket(request); err != nil {
+        return fmt.Errorf("failed to send the explicit position: %w", err)
+    }
+
+    return nil
+}
+
+// StopMoveTrigger forces the server to revalidate the character zones while
+// standing still: a mouse-mode MoveToLocation whose target equals its origin
+// makes MoveToLocation.runImpl call player.stopMove(player.getLocation()),
+// which revalidates the zones and clears a stale water breath task
+// (docs/hunting.md). The same-point move answers ActionFailed, so the send is
+// recorded as a non-walk request to keep the refusal attribution off the real
+// walk clicks.
+func (gc *GameClient) StopMoveTrigger() error {
+    if gc.tracker == nil {
+        return errors.New("failed to trigger stop move: no tracker")
+    }
+    x, y, z, ok := gc.tracker.SelfPosition()
+    if !ok {
+        return errors.New("failed to trigger stop move: own position unknown")
+    }
+    request := togameserver.NewMoveToLocationRequestPacket()
+    request.TargetX = x
+    request.TargetY = y
+    request.TargetZ = z
+    request.OriginX = x
+    request.OriginY = y
+    request.OriginZ = z
+    request.Mode = togameserver.MoveModeMouse
+    if err := gc.sendPacket(request); err != nil {
+        return fmt.Errorf("failed to send the stop move trigger: %w", err)
+    }
+    gc.tracker.ApplyOtherRequestSent(time.Now())
+
+    return nil
+}
+
 // ClaimValidatePosition reports a claimed client position (ValidatePosition
 // 0x48): while the cursor key movement is armed the server syncs the claimed
 // placement straight into the world and broadcasts it, so the claims walk the

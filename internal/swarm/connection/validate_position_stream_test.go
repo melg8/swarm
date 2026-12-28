@@ -384,6 +384,44 @@ func awaitMove(
     }
 }
 
+// TestGameClientRecoveryPositionPackets pins the explicit position validation
+// and the stop move trigger of the stale water breath recovery: the validation
+// carries the given dry coordinates with the tracked heading, the trigger is a
+// mouse-mode move whose target equals its origin (the server's same-point
+// stopMove path) and it never records the send as a walk click of the refusal
+// channel.
+func TestGameClientRecoveryPositionPackets(t *testing.T) {
+    validations := make(chan []byte, 16)
+    moves := make(chan []byte, 16)
+    server := startFakeGameServer(t)
+    server.flow = absorbingFlowWithMoves(validations, moves)
+
+    client, tracker := newValidatingSession(t, server)
+    tracker.ApplyPlacement(state.Placement{
+        ObjectID: 100, X: 44984, Y: 46944, Z: -3848, Heading: 32114,
+    })
+
+    require.NoError(t, client.ValidatePositionAt(44984, 46944, -2992))
+    x, y, z, heading := awaitValidation(t, validations)
+    require.Equal(t, int32(44984), x)
+    require.Equal(t, int32(46944), y)
+    require.Equal(t, int32(-2992), z)
+    require.Equal(t, int32(32114), heading)
+    require.False(t, tracker.OtherRequestBetween(
+        time.Now().Add(-time.Minute), time.Now().Add(time.Minute)),
+        "the maintenance validation never owns an ActionFailed answer")
+
+    before := time.Now()
+    require.NoError(t, client.StopMoveTrigger())
+    target, origin, mode := awaitMove(t, moves)
+    require.Equal(t, [3]int32{44984, 46944, -3848}, target)
+    require.Equal(t, target, origin, "the trigger names the same point twice")
+    require.Equal(t, int32(1), mode, "the trigger stays in the mouse mode")
+    require.True(t, tracker.OtherRequestBetween(
+        before, time.Now().Add(time.Minute)),
+        "the trigger answer is never attributed to a walk click")
+}
+
 // TestGameClientCursorKeyWalkSendsTheKeyboardMode pins the cursor key
 // arm of the escape: the request carries the movement mode 0 (the
 // cursor keys of the official client - the mode the server's

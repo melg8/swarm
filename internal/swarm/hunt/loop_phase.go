@@ -93,6 +93,9 @@ func (l *Loop) tickContext(ctx context.Context) {
     if l.logoutDone {
         return
     }
+    if l.tickBreathRecovery() {
+        return
+    }
     if l.tickCommandPhase() {
         return
     }

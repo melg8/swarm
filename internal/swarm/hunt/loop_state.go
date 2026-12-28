@@ -208,6 +208,16 @@ type travelState struct {
     zoneSegmentLogAt time.Time
 }
 
+// breathState is the stale water breath gauge recovery: the cyan gauge seen
+// active over dry geodata forces the server to revalidate the zones until it
+// clears (docs/hunting.md).
+type breathState struct {
+    since    time.Time
+    nextAt   time.Time
+    stage    int
+    attempts int
+}
+
 // townState is the town trip: the merchant stops and the sell pacing.
 type townState struct {
     // tripAbortRun counts the consecutive aborted trips: past the

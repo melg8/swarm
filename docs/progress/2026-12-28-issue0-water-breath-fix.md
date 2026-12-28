@@ -73,10 +73,27 @@ connection dispatch in `applySetupGauge`; red bow gauge dispatch stays
 unchanged. Unit tests cover the parser, state accessor and 0x85 dispatch
 (start 90000 ms, clear 0/0, red gauge untouched).
 
-Next: implement the hunt-side stale dry gauge recovery and its connection
-methods.
+### 2026-12-28 03:32 UTC - recover the stale dry water breath gauge
+
+Added `GameClient.ValidatePositionAt` (explicit 0x48 without touching
+the echo ticker or the claims gate) and `GameClient.StopMoveTrigger`
+(same-point mouse MoveToLocation that lands in the server stopMove
+zone revalidation; the send is recorded as a non-walk request so the
+refusal attribution never pairs its ActionFailed with a walk click).
+Added the `hunt.Loop.tickBreathRecovery` hook after death/safety and
+logout, ahead of the manual/idle command phase: an active cyan gauge
+over dry geodata (navigator `ClosestHeight` >= `pathfind.WaterLevel`)
+pushes the dry height and then triggers stopMove on spaced 500 ms /
+2 s retry cycles until the gauge clears, consuming the tick and
+clearing the stale `moveAt`/`moveStartAt`. Genuine water and a nil
+navigator are left alone. Unit tests cover the staged push/trigger,
+retry, clear reset, water/nil/error no-ops, tick consumption and the
+connection wire packets.
+
+Next: refactor the shared stale script and run the live fix scenario.
 
 ## Status
 
-In progress. Next: recovery hook and connection explicit dry
-ValidatePosition/stop-move trigger, then the live fix acceptance scenario.
+In progress. Next: add the live `water-breath-fix` acceptance scenario
+around the repro path with the real hunt loop and run it against the
+existing stack.

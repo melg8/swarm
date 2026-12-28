@@ -41,10 +41,12 @@ func (s *sinkGame) CursorKeyWalkTo(_, _, _ int32) error { return nil }
 func (s *sinkGame) ClaimValidatePosition(_, _, _, _ int32) error {
     return nil
 }
-func (s *sinkGame) PickupItem(_ state.LootItem) error { return nil }
-func (s *sinkGame) ActionSitStand() error             { return nil }
-func (s *sinkGame) RestartAtVillage() error           { return nil }
-func (s *sinkGame) DestroyItem(_, _ int32) error      { return nil }
+func (s *sinkGame) ValidatePositionAt(_, _, _ int32) error { return nil }
+func (s *sinkGame) StopMoveTrigger() error                 { return nil }
+func (s *sinkGame) PickupItem(_ state.LootItem) error      { return nil }
+func (s *sinkGame) ActionSitStand() error                  { return nil }
+func (s *sinkGame) RestartAtVillage() error                { return nil }
+func (s *sinkGame) DestroyItem(_, _ int32) error           { return nil }
 func (s *sinkGame) SellItems(_ []state.InventoryItem) error {
     return nil
 }

@@ -33,6 +33,14 @@ type GameAPI interface {
     // the character - the arrow-key movement stream of the official
     // client, the only movement a click-refusing cell answers.
     ClaimValidatePosition(x int32, y int32, z int32, heading int32) error
+    // ValidatePositionAt sends an explicit position validation at the given
+    // coordinates without touching the echo stream: the stale water breath
+    // recovery pushes the dry geodata height before the zone revalidation.
+    ValidatePositionAt(x int32, y int32, z int32) error
+    // StopMoveTrigger sends the same-point move request that makes the server
+    // stop the character in place and revalidate its zones: the stale water
+    // breath recovery clears the cached water membership through it.
+    StopMoveTrigger() error
     PickupItem(item state.LootItem) error
     ActionSitStand() error
     RestartAtVillage() error

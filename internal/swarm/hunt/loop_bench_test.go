@@ -23,10 +23,12 @@ func (b *benchGame) CursorKeyWalkTo(_, _, _ int32) error { return nil }
 func (b *benchGame) ClaimValidatePosition(_, _, _, _ int32) error {
     return nil
 }
-func (b *benchGame) PickupItem(_ state.LootItem) error { return nil }
-func (b *benchGame) ActionSitStand() error             { return nil }
-func (b *benchGame) RestartAtVillage() error           { return nil }
-func (b *benchGame) DestroyItem(_, _ int32) error      { return nil }
+func (b *benchGame) ValidatePositionAt(_, _, _ int32) error { return nil }
+func (b *benchGame) StopMoveTrigger() error                 { return nil }
+func (b *benchGame) PickupItem(_ state.LootItem) error      { return nil }
+func (b *benchGame) ActionSitStand() error                  { return nil }
+func (b *benchGame) RestartAtVillage() error                { return nil }
+func (b *benchGame) DestroyItem(_, _ int32) error           { return nil }
 func (b *benchGame) SellItems(_ []state.InventoryItem) error {
     return nil
 }

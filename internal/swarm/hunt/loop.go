@@ -45,6 +45,7 @@ type Loop struct {
     userState
     gearState
     kiteState
+    breath breathState
     // party is the group role of the loop (see party.go): nil when the
     // session runs outside a configured group.
     party *partyState
