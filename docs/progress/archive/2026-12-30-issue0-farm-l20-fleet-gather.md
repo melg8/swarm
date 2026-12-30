@@ -81,6 +81,51 @@ Recorded the goal, constraints and verified registry/account facts.
   party triple); a fourth refuses as duplicate.
 - Documented in `docs/launch_config.md`.
 
+### 2026-12-30 - live 10-minute 300-bot measurement
+- Ran `SWARM_FARM_LEVEL20_FLEET_MINUTES=10 go run ./cmd/swarm
+  -acceptance farm-level20-fleet -login 127.0.0.3:2106 -web ""`
+  (wall time 14m59.662s, exit 1 on the target check only); report
+  `runs/farm-level20-fleet-20261230-180948.json`, console log
+  `runs/farm-level20-fleet-live-10min.log`, acceptance log
+  `logs/acceptance/farm-level20-fleet-20261230-175449-30456-1.log`.
+- 300/300 bots entered the world, 10m0s of 10m0s sampled, 300/300
+  armed; 97 of 100 triples scored a kill (283 of 300 bots), 9,360
+  kills total, 2 deaths (fleet-014 and fleet-016, one each), 100
+  distinct target cells (elven-hex-164..elven-hex-302).
+- Pooled adena 149,913 over the window = 899,478 adena/h for 300 bots
+  (~2,998/h per bot vs the 15,903/h per-bot baseline); triple mean
+  8,995 adena/h, median 8,559, max 27,780; 0 of 100 triples beat the
+  47,709.7 baseline. Top triples: fleet-074 27,780 (elven-hex-268,
+  173 kills), fleet-095 26,988 (elven-hex-296, 184 kills), fleet-054
+  22,086 (elven-hex-241, 167 kills), fleet-058 21,900 (elven-hex-246,
+  155 kills), fleet-028 20,520 (elven-hex-206, 167 kills).
+- Verdict: measurement complete and valid (online, window, armed and
+  kill-quorum checks passed); the target check failed (best -41.8%
+  vs baseline). Zero-kill triples: fleet-056 (elven-hex-244, 912
+  adena/h), fleet-052 (elven-hex-238) and fleet-079 (elven-hex-274);
+  17 individual bots scored no kill.
+
+### 2026-12-30 - gather-first launcher live smoke test
+- The owner's default farm swarm (`swarm.exe -config configs/farm.json`,
+  PID 18836) was running on web `127.0.0.1:8081` and proxy ports
+  `127.0.0.1:2106/2107`, `127.0.0.2:2106/2107`, so the smoke run used
+  overrides on the same launcher config: `-account test100 -web
+  127.0.0.1:8082 -proxy=false` and a temp party file with
+  `gatherFirst: true` for `test100`-`test102`; the owner's process was
+  left untouched.
+- Log `runs/farm-party-gather-smoke.log`: fleet of 3 fighters started,
+  `Party coordination ready: test100[test100,test101,test102]`,
+  `Hunt: party gathers before the next fight` at 18:11:10 while the
+  members walked to the cell, `Hunt: party gathered, resuming the
+  hunt` at 18:11:58; web UI served on `127.0.0.1:8082`; process killed
+  after the verdict.
+- Unit tests load the shipped `configs/farm-party-gather.json` +
+  `configs/parties-gather.json` and pin the same-cell triple
+  validation.
+
 ## Status
-In progress: code and tests complete; pending live 10-minute 300-bot
-measurement.
+Completed: gather-first mode, 300-bot fleet scenario and launcher
+variant implemented and pushed; 10-minute 300-bot measurement recorded
+in `runs/farm-level20-fleet-20261230-180948.json` (4 of 5 checks
+passed, target below baseline) and gather-first launcher smoke-tested
+live.
