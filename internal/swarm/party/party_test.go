@@ -59,6 +59,24 @@ func TestLoadConfigRejectsBrokenGroupings(t *testing.T) {
     }
 }
 
+// TestLoadConfigReadsGatherFirst pins the per group gather flag: the group
+// opts in with gatherFirst and the hub reports it for every member.
+func TestLoadConfigReadsGatherFirst(t *testing.T) {
+    path := writeConfig(t, `{"groups":[
+        {"leader":"test1","members":["test1","test2","test3"],
+         "gatherFirst":true},
+        {"leader":"test4","members":["test4","test5"]}]}`)
+
+    config, err := LoadConfig(path)
+    require.NoError(t, err)
+    require.True(t, config.Groups[0].GatherFirst)
+    require.False(t, config.Groups[1].GatherFirst)
+    hub := NewHub(config)
+    require.True(t, hub.GatherFirst("test2"))
+    require.False(t, hub.GatherFirst("test5"))
+    require.False(t, hub.GatherFirst("stranger"))
+}
+
 // TestLoadConfigFailsOnAMissingFile pins the read error.
 func TestLoadConfigFailsOnAMissingFile(t *testing.T) {
     _, err := LoadConfig(filepath.Join(t.TempDir(), "absent.json"))

@@ -2792,6 +2792,15 @@ errand and the pickups before it marches again. The party loot
 distribution is finders keepers (0), so each member still loots its own
 kills.
 
+A group can set `"gatherFirst": true` in the party configuration. The
+leader then holds its next pick until every fresh living member stands
+inside its formation slot around the leader; dead, stale (over 20 s) and
+unpublished members never block the group. A running fight, a defensive
+answer, the loot phase and a town trip are never held by the gate, only
+the next target pick of the leader, so the follower formation catches up
+before the group engages. The transition logs once when the hold starts
+and once when the group gathered.
+
 The first attacker is the member that pulls the mob. When its health
 falls below 65 percent the leader hands the role to the healthiest
 living warrior that beats it by at least 20 points, after a 12 second

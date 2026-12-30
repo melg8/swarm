@@ -64,7 +64,12 @@ type partyState struct {
     hub     *party.Hub
     account string
     leader  string
+    members []string
     invites map[string]time.Time
+    // gatherFirst holds the leader pick until the group stands in formation.
+    gatherFirst bool
+    // gathering records the last gather hold state for the transition log.
+    gathering bool
     // followAt paces the formation click requests.
     followAt time.Time
     // holdUntil keeps a demoted first attacker out of the attack window.
@@ -88,7 +93,12 @@ func (l *Loop) SetParty(hub *party.Hub, account string) {
         hub:         hub,
         account:     account,
         leader:      leader,
+        members:     members,
         invites:     make(map[string]time.Time),
+        gatherFirst: hub.GatherFirst(account),
+        gathering:   false,
+        followAt:    time.Time{},
+        holdUntil:   time.Time{},
         focusTarget: 0,
     }
     role := "follower"
@@ -347,13 +357,75 @@ func (l *Loop) partyFollowTick(
 // a small per member offset around it.
 func (l *Loop) partySlot(command party.Coordination) (float64, float64) {
     slot, ok := l.party.hub.SlotOf(l.party.account)
-    if !ok || slot == 0 {
+    if !ok {
         return float64(command.X), float64(command.Y)
+    }
+
+    return partySlotPoint(command.X, command.Y, slot)
+}
+
+// partySlotPoint answers the formation point of one slot around the leader
+// anchor: the slot zero is the leader itself.
+func partySlotPoint(anchorX int32, anchorY int32, slot int) (float64, float64) {
+    if slot <= 0 {
+        return float64(anchorX), float64(anchorY)
     }
     angle := float64(slot-1) * 2 * math.Pi / 6
 
-    return float64(command.X) + math.Cos(angle)*partySlotSpacing,
-        float64(command.Y) + math.Sin(angle)*partySlotSpacing
+    return float64(anchorX) + math.Cos(angle)*partySlotSpacing,
+        float64(anchorY) + math.Sin(angle)*partySlotSpacing
+}
+
+// partyGatherHeld reports whether the leader holds its next pick until every
+// fresh living member stands in its formation slot. Dead, stale and absent
+// members never block the group. The transition logs once per hold change.
+func (l *Loop) partyGatherHeld(now time.Time) bool {
+    if l.party == nil || !l.party.gatherFirst {
+        return false
+    }
+    selfX, selfY, _, ok := l.tracker.SelfPosition()
+    if !ok {
+        return false
+    }
+    held := l.partyGatherMemberOut(now, selfX, selfY)
+    if held != l.party.gathering {
+        l.party.gathering = held
+        if held {
+            l.logf("Hunt: party gathers before the next fight")
+        } else {
+            l.logf("Hunt: party gathered, resuming the hunt")
+        }
+    }
+
+    return held
+}
+
+// partyGatherMemberOut reports whether any fresh living member of the group
+// stands outside its formation slot around the leader position.
+func (l *Loop) partyGatherMemberOut(
+    now time.Time, selfX int32, selfY int32,
+) bool {
+    for _, account := range l.party.members {
+        if account == l.party.account {
+            continue
+        }
+        member, known := l.party.hub.Member(account)
+        if !known || !member.Alive || member.ObjectID == 0 ||
+            now.Sub(member.At) > partyStateFreshness {
+            continue
+        }
+        slot, ok := l.party.hub.SlotOf(account)
+        if !ok {
+            continue
+        }
+        destX, destY := partySlotPoint(selfX, selfY, slot)
+        if math.Hypot(float64(member.X)-destX,
+            float64(member.Y)-destY) > partySlotRange {
+            return true
+        }
+    }
+
+    return false
 }
 
 // partyWalkTo issues one paced ground click toward the formation point and

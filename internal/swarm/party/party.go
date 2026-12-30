@@ -32,10 +32,12 @@ type Config struct {
 }
 
 // Group is one party: the leader account and every member account, the
-// leader included.
+// leader included. GatherFirst makes the leader hold its next pick until the
+// fresh living members stand in their formation slots.
 type Group struct {
-    Leader  string   `json:"leader"`
-    Members []string `json:"members"`
+    Leader      string   `json:"leader"`
+    Members     []string `json:"members"`
+    GatherFirst bool     `json:"gatherFirst"`
 }
 
 // LoadConfig reads and validates the party configuration file.
@@ -188,6 +190,16 @@ func (h *Hub) GroupOf(account string) (string, []string, bool) {
     copy(members, group.Members)
 
     return group.Leader, members, true
+}
+
+// GatherFirst reports whether the group of the account gathers before it
+// attacks a mob.
+func (h *Hub) GatherFirst(account string) bool {
+    h.mu.Lock()
+    defer h.mu.Unlock()
+    group, ok := h.groups[account]
+
+    return ok && group.GatherFirst
 }
 
 // Publish records the live state of one member.

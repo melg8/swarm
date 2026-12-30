@@ -44,6 +44,12 @@ func (l *Loop) engage() {
     if l.settleAfterLogin(now) {
         return
     }
+    if l.target == 0 && l.partyGatherHeld(now) {
+        // The gather first leader waits for the group formation before it
+        // picks the next mob; a running fight and the defensive gates stay
+        // untouched.
+        return
+    }
     if l.target == 0 && l.pickTarget(now, manaHeld) {
         return
     }

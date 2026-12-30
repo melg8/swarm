@@ -17,7 +17,14 @@ import (
 // newPartyHub builds the hub of one test group led by test1.
 func newPartyHub(members ...string) *party.Hub {
     return party.NewHub(&party.Config{Groups: []party.Group{
-        {Leader: "test1", Members: members},
+        {Leader: "test1", Members: members, GatherFirst: false},
+    }})
+}
+
+// newGatherPartyHub builds the hub of one gather-first group led by test1.
+func newGatherPartyHub(members ...string) *party.Hub {
+    return party.NewHub(&party.Config{Groups: []party.Group{
+        {Leader: "test1", Members: members, GatherFirst: true},
     }})
 }
 
@@ -74,6 +81,86 @@ func TestLeaderInvitesTheVisibleMember(t *testing.T) {
 
     loop.partyTick(now.Add(partyInvitePeriod + time.Second))
     require.Equal(t, []int32{200, 200}, game.partyInvites)
+}
+
+// TestGatherFirstHoldsTheLeaderPick pins the gather-first gate: the leader
+// holds its next pick while a fresh living member stands outside its slot
+// and resumes as soon as the member reached the slot.
+func TestGatherFirstHoldsTheLeaderPick(t *testing.T) {
+    loop, game, bot, _ := newTripLoop()
+    hub := newGatherPartyHub("test1", "test2")
+    loop.SetParty(hub, "test1")
+    spawnMob(bot)
+    now := time.Now()
+    hub.Publish(party.MemberState{
+        Account: "test2", ObjectID: 200, X: 46000, Y: 50000, Z: -3500,
+        Alive: true, At: now,
+    })
+
+    loop.engage()
+
+    require.Zero(t, loop.target, "the leader waits for the group")
+    require.Empty(t, game.forces)
+
+    hub.Publish(party.MemberState{
+        Account: "test2", ObjectID: 200, X: 45150, Y: 50000, Z: -3500,
+        Alive: true, At: time.Now(),
+    })
+
+    loop.engage()
+
+    require.Equal(t, int32(7), loop.target,
+        "the in-slot member releases the pick")
+    require.NotEmpty(t, game.forces)
+}
+
+// TestGatherFirstSkipsDeadStaleAndAbsentMembers pins the gather skip list:
+// dead, stale and unpublished members never block the leader pick.
+func TestGatherFirstSkipsDeadStaleAndAbsentMembers(t *testing.T) {
+    loop, _, _, _ := newTripLoop()
+    hub := newGatherPartyHub("test1", "test2", "test3")
+    loop.SetParty(hub, "test1")
+    now := time.Now()
+
+    require.False(t, loop.partyGatherHeld(now),
+        "no published member never blocks")
+
+    hub.Publish(party.MemberState{
+        Account: "test2", ObjectID: 200, X: 46000, Y: 50000,
+        Alive: false, At: now,
+    })
+    hub.Publish(party.MemberState{
+        Account: "test3", ObjectID: 300, X: 46000, Y: 50000,
+        Alive: true, At: now.Add(-partyStateFreshness - time.Second),
+    })
+    require.False(t, loop.partyGatherHeld(now),
+        "a dead and a stale member never block")
+
+    hub.Publish(party.MemberState{
+        Account: "test2", ObjectID: 200, X: 46000, Y: 50000,
+        Alive: true, At: now,
+    })
+    require.True(t, loop.partyGatherHeld(now),
+        "a fresh far member blocks the pick")
+    require.False(t, loop.partyGatherHeld(now.Add(partyStateFreshness+
+        time.Second)), "the member state went stale")
+}
+
+// TestGatherFirstOffKeepsTheLeaderFree pins the control: the default group
+// without the gather flag picks without waiting for the formation.
+func TestGatherFirstOffKeepsTheLeaderFree(t *testing.T) {
+    loop, _, bot, _ := newTripLoop()
+    hub := newPartyHub("test1", "test2")
+    loop.SetParty(hub, "test1")
+    spawnMob(bot)
+    hub.Publish(party.MemberState{
+        Account: "test2", ObjectID: 200, X: 46000, Y: 50000,
+        Alive: true, At: time.Now(),
+    })
+
+    loop.engage()
+
+    require.Equal(t, int32(7), loop.target)
 }
 
 // TestLeaderStopsInvitingAJoinedMember pins the party size guard: a member
