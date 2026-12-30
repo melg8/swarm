@@ -1,4 +1,4 @@
-# Level 20 D-grade elven farm matrix (status: in progress)
+# Level 20 D-grade elven farm matrix (status: completed)
 
 Started 2026-12-30, branch feature/farm-l20-dgrade-matrix, issue #0
 (no board issue claimed; owner request).
@@ -117,13 +117,45 @@ shield and two-hander D-grade kits.
 - Changed the kills check to a two-thirds quorum (at least 2/3 of
   triples scored a kill) because a cell sweep legitimately includes
   dead cells that stay ranked last; farm-efficiency still requires
-  every triple. Added the quorum unit test. Fixed the stale temp54`
-  `temp143 matrix comment to temp144 through temp233.
+  every triple. Added the quorum unit test. Fixed the stale temp54
+  through temp143 matrix comment to temp144 through temp233.
 
-Next: 5-minute live run (`SWARM_FARM_LEVEL20_MINUTES=5`) to stabilize
-the matrix, then compare the ranked result with the 47,709.7
-adena/hour baseline and decide on the switch.
+### 2026-12-30 - 5-minute stabilization run and verdict
+- First 5-minute attempt failed during setup on account temp221
+  (`LOGIN_FAIL` after "Session key incorrect" on the game server); a
+  straight retry against the same stack passed (11m04s wall time).
+- 5-minute run `runs/farm-level20-20261230-154719.json`: PASS on all
+  five checks (90/90 online, 5m0s window, 90/90 armed, 30/30 triples
+  scored a kill, best above baseline). Best `solo-2h-mid-b`
+  (cells 237/239/240) 54,264 adena/h (+13.7% vs 47,710); second
+  `solo-shield-low-b` (236/241/243) 46,812 (-1.9%); third
+  `solo-shield-mid-d` (276/279/280) 40,020 (-16.1%).
+- Caveat on the best triple: bot `temp190` contributed 2,638 adena
+  with 0 kills and 0 exp, 58.3% of the triple's 4,522 adena. Excluding
+  that unattributed credit the triple scores 22,608 adena/h (-52.6%).
+- Cross-run comparison (1m/3m/5m reports): each run has a different
+  winner (solo-shield-low-d 68,880; solo-shield-mid-d 64,440;
+  solo-2h-mid-b 54,264), only 4 of 90 triple-run observations beat the
+  47,710 baseline, and no triple beats it in more than one run. Mean
+  per triple is 42,420 for solo-shield-mid-d, 40,511 for
+  solo-shield-low-b and 39,001 for solo-2h-mid-b, all below baseline.
+  Category means (shield 21,548, two-hander 20,165, solo non-free
+  26,981, party 15,173, free 10,111) are all well below the 47,710
+  baseline; the 5m pooled fleet output is 608,159 adena/h for 90 bots
+  (~6,757/h per bot vs 15,903/h per bot baseline).
+- Accounting anomalies across runs: adena credited to bots with 0
+  kills/0 exp (5m temp190 +2,638; 1m temp185 +106, temp200 +119; 3m
+  temp155 +244, temp220 +141), negative per-bot adena delta with 0
+  kills (3m temp179 -244; 5m temp148 -783), and level 19 temp153 in
+  the 1m/3m runs (level 20 and 30 s offline in 5m). `targetCells` are
+  identical across runs; no shared cells.
+- Decision: do not switch the current 3 level-18 bots to level-20
+  D-grade. Short-window RNG, unattributed adena and formation walk
+  dominate; the baseline is a 23.29 h figure. Revisit only with
+  longer repeated windows (15-30 min or more) on the candidate cells
+  (276/279/280, 236/241/243, 237/239/240) after explaining the
+  zero-kill adena attribution.
 
 ## Status
-In progress: implementation verified by unit tests and lint; live
-3-minute measurement done; 5-minute stabilization run next.
+Completed: scenario implemented and unit-tested, 1m/3m/5m live runs
+recorded; recommendation is to keep the current level 18 default.
