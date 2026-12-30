@@ -224,8 +224,13 @@ func (lc launchConfig) validate() error {
     return nil
 }
 
+// maxCellPins is the party triple width: up to three pinned specs may share
+// one cell so a gather-first party starts on the same hunting ground.
+const maxCellPins = 3
+
 // validateCellSpec checks the optional cell pin of one bot spec: one bot per
-// pinned cell, the cell an elven hunting cell id and no cell pinned twice.
+// spec, the cell an elven hunting cell id and at most three specs on the same
+// cell (one party triple).
 func validateCellSpec(i int, spec botSpec, pinned map[string]int) error {
     if spec.Cell == "" {
         return nil
@@ -240,12 +245,12 @@ func validateCellSpec(i int, spec botSpec, pinned map[string]int) error {
             "bots[%d]: unknown cell %q (not an elven hunting cell id)",
             i, spec.Cell)
     }
-    if first, duplicate := pinned[spec.Cell]; duplicate {
+    pinned[spec.Cell]++
+    if pinned[spec.Cell] > maxCellPins {
         return fmt.Errorf(
-            "bots[%d]: duplicate cell %q, already pinned by bots[%d]",
-            i, spec.Cell, first)
+            "bots[%d]: duplicate cell %q beyond the party triple of %d "+
+                "pinned bots", i, spec.Cell, maxCellPins)
     }
-    pinned[spec.Cell] = i
 
     return nil
 }

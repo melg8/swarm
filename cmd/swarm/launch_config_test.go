@@ -10,6 +10,7 @@ import (
     "strings"
     "testing"
 
+    "github.com/melg8/swarm/internal/swarm/party"
     "github.com/melg8/swarm/internal/swarm/proxy"
     "github.com/stretchr/testify/require"
 )
@@ -331,9 +332,47 @@ func TestSoloLaunchConfigFoldsIntoPartyFile(t *testing.T) {
     })
 }
 
+// TestPartyGatherLaunchConfigLoads pins the shipped gather-first party
+// variant: three fighters of one party pinned to the same elven cell at farm
+// level 18, group play on and the party file marking the group gatherFirst.
+func TestPartyGatherLaunchConfigLoads(t *testing.T) {
+    lc, err := loadLaunchConfig(filepath.Join("..", "..",
+        "configs", "farm-party-gather.json"))
+    require.NoError(t, err)
+    require.False(t, lc.Solo)
+    require.True(t, lc.Hunt)
+    require.True(t, lc.Proxy)
+    require.Equal(t, "127.0.0.3:2106", lc.Login)
+    require.Equal(t, "127.0.0.1:8081", lc.Web)
+    require.Equal(t, "./data/navmesh", lc.Navmesh)
+
+    require.Equal(t, []botPlan{
+        {Type: "fighter", Account: "test1",
+            Cell: "elven-hex-190", FarmLevel: 18},
+        {Type: "fighter", Account: "test2",
+            Cell: "elven-hex-190", FarmLevel: 18},
+        {Type: "fighter", Account: "test3",
+            Cell: "elven-hex-190", FarmLevel: 18},
+    }, lc.expand())
+
+    cfg := config{partyFile: "configs/parties.json"}
+    applyLaunchConfig(&cfg, lc, map[string]bool{})
+    require.Equal(t, "configs/parties.json", cfg.partyFile)
+
+    parties, err := party.LoadConfig(filepath.Join("..", "..",
+        "configs", "parties-gather.json"))
+    require.NoError(t, err)
+    require.Len(t, parties.Groups, 1)
+    require.Equal(t, "test1", parties.Groups[0].Leader)
+    require.Equal(t, []string{"test1", "test2", "test3"},
+        parties.Groups[0].Members)
+    require.True(t, parties.Groups[0].GatherFirst)
+}
+
 // TestFarmLaunchConfigValidationRejectsBrokenPins pins the farm
 // launch validation: cell pins require a single bot and a known elven
-// cell, no cell repeats, and farmLevel requires a pin at level 10+.
+// cell, at most three specs share one cell, and farmLevel requires a pin at
+// level 10+.
 func TestFarmLaunchConfigValidationRejectsBrokenPins(t *testing.T) {
     cases := []struct {
         name    string
@@ -353,8 +392,12 @@ func TestFarmLaunchConfigValidationRejectsBrokenPins(t *testing.T) {
             want: "unknown cell",
         },
         {
-            name: "duplicate cell across specs",
+            name: "duplicate cell beyond the party triple",
             content: `{"bots": [` +
+                `{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-190"},` +
+                `{"type": "fighter", "count": 1,` +
+                ` "cell": "elven-hex-190"},` +
                 `{"type": "fighter", "count": 1,` +
                 ` "cell": "elven-hex-190"},` +
                 `{"type": "fighter", "count": 1,` +

@@ -159,8 +159,10 @@ swarm refuses loudly instead of silently degrading.
 The optional `cell` field pins one bot spec to a named hunting cell of
 the elven registry (`hunt.ElvenHuntingCells()`): the spec must have
 `count` 1 (a cell pin launches one bot), the id must exist in the
-registry and the same cell cannot repeat across specs. The optional
-`farmLevel` field sets the pinned delevel target (derived farm level):
+registry and at most three specs may share one cell (one party triple
+on the same hunting ground; a fourth spec on that cell refuses). The
+optional `farmLevel` field sets the pinned delevel target (derived farm
+level):
 it requires a `cell` pin, must not be negative and must be at least 10
 (the Lucky newbie floor below which deaths remove no experience); see
 `docs/hunting.md` for the deleveling semantics.
@@ -175,6 +177,23 @@ the client proxy and the web UI on `127.0.0.1:8081`. High-level live
 accounts delevel toward farm level 18 while holding their pinned cell;
 the live gear and healing potions stay maintained by the city shopping
 and potion restock trips.
+
+### The gather-first party variant
+
+`configs/farm-party-gather.json` launches the gather-first party triple:
+three elven fighters of one party (`test1` leading `test1`-`test3`) all
+pinned to `elven-hex-190` at `farmLevel` 18, with hunting, the client
+proxy and the web UI on `127.0.0.1:8081`; `solo` stays `false` so the
+party coordination is active. The companion party file
+`configs/parties-gather.json` sets `"gatherFirst": true` on the group,
+so the leader holds its next pick until every fresh living member
+stands in its formation slot around the leader (see the group play
+section of `docs/hunting.md`). The root `run_party_gather_swarm.bat`
+passes both files (`-config configs/farm-party-gather.json
+-party-config configs/parties-gather.json`) and forwards extra
+arguments to `cmd/swarm`; the web UI map shows the three members
+closing on the leader before the first pull. A launch whose party file
+lacks the flag keeps the plain party behavior.
 
 A composition of exactly one bot runs the single bot path (no fleet
 supervisor, no shared web sidebar); anything larger runs the fleet
