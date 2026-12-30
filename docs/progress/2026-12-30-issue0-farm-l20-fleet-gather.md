@@ -43,6 +43,44 @@ Constraints:
 ### 2026-12-30 - task fragment opened
 Recorded the goal, constraints and verified registry/account facts.
 
+### 2026-12-30 - gather-first party mode
+- `party.Group.GatherFirst` and `party.Hub.GatherFirst(account)` carry
+  the per-group flag.
+- `hunt.SetParty` stores the group; `engage` holds the leader's next
+  pick while any fresh living member stands outside its formation
+  slot. Dead, stale and unpublished members never block; a running
+  fight, flight, loot and town trips are untouched. Transition logs:
+  `Hunt: party gathers before the next fight` and `Hunt: party
+  gathered, resuming the hunt`.
+- Tests in `party_test.go` and `hunt/party_test.go` cover the config
+  flag, the hold/release gate and the skip list.
+- Committed as `51ea8be8 add gather first party mode`.
+
+### 2026-12-30 - farm-level20-fleet scenario
+- New `internal/swarm/acceptance/farm_level20_fleet.go`: 100 party
+  triples on accounts temp234..temp533, one distinct eligible elven
+  cell per triple picked evenly across the 133 eligible cells
+  (elven-hex-164..elven-hex-302), shield kit at level 20, default ten
+  minute window via `SWARM_FARM_LEVEL20_FLEET_MINUTES`, JSON report
+  `runs/farm-level20-fleet-<ts>.json`.
+- Shared `farmMatrixPlan` gained `EnsurePause` and `OnlineWait`; the
+  fleet plan uses 450 ms ensure gaps (above the 350 ms login flood
+  fast window), 500 ms launch stagger and a 180 s world entry deadline.
+- Registered `farm-level20-fleet` at index 0 of `Definitions()`,
+  updated order pins and the temp account allowlist through temp533.
+- Tests in `farm_level20_fleet_test.go` pin the definition, derived
+  matrix, eligibility, validation, pacing, party hub and slots,
+  duration, report path and finalize.
+
+### 2026-12-30 - gather-first launcher variant
+- `configs/farm-party-gather.json` (three test1..test3 fighters on
+  elven-hex-190 at farm level 18, proxy and web UI on 8081, group play
+  on), `configs/parties-gather.json` (gatherFirst true) and root
+  `run_party_gather_swarm.bat`.
+- Launch validation allows up to three specs to pin one cell (one
+  party triple); a fourth refuses as duplicate.
+- Documented in `docs/launch_config.md`.
+
 ## Status
-In progress: implementing the 100-triple (300-bot) scenario and the
-gather-first party mode plus launcher/config variants.
+In progress: code and tests complete; pending live 10-minute 300-bot
+measurement.

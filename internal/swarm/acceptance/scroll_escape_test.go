@@ -23,16 +23,16 @@ import (
 func TestScrollEscapeDefinition(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    require.Equal(t, scrollEscapeScenarioID, defs[2].ID,
+    require.Equal(t, scrollEscapeScenarioID, defs[3].ID,
         "the scroll escape scenario follows the farm efficiency matrix")
-    require.Equal(t, scrollEscapeAccount, defs[2].Account)
-    require.Equal(t, scrollEscapeTimeout, defs[2].Timeout)
-    require.NotNil(t, defs[2].Scenario)
+    require.Equal(t, scrollEscapeAccount, defs[3].Account)
+    require.Equal(t, scrollEscapeTimeout, defs[3].Timeout)
+    require.NotNil(t, defs[3].Scenario)
     for _, needle := range []string{
         "45496 44544 -3704", "level 15", "Scroll of Escape",
         "skill 2013", "skill0000", "town respawn ring",
     } {
-        require.Contains(t, defs[2].Description, needle)
+        require.Contains(t, defs[3].Description, needle)
     }
 }
 

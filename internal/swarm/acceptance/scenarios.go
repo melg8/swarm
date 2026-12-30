@@ -93,16 +93,38 @@ const villageEscapeTimeout = 5 * time.Minute
 const fullDressTimeout = 5 * time.Minute
 
 // Definitions returns the acceptance scenario list the web UI serves: the
-// level 20 D-grade farm matrix, the farm efficiency matrix, the scroll
-// escape, the city shopping errand, the world entry burst of the auto
-// equipment, the village escape of the refused-click dump, the farm readiness
-// round, plus the in-process mirrors of the two e2e harnesses
-// (tools/mobius_e2e.sh and tools/proxy_e2e.sh), so the whole suite runs from
-// one place.
+// level 20 300 bot fleet sweep, the level 20 D-grade farm matrix, the farm
+// efficiency matrix, the scroll escape, the city shopping errand, the world
+// entry burst of the auto equipment, the village escape of the refused-click
+// dump, the farm readiness round, plus the in-process mirrors of the two e2e
+// harnesses (tools/mobius_e2e.sh and tools/proxy_e2e.sh), so the whole suite
+// runs from one place.
 //
 //nolint:funlen,maintidx // the scenario registry is one linear table by design
 func Definitions() []TestDef {
     return []TestDef{
+        {
+            ID:      farmLevel20FleetScenarioID,
+            Title:   "farm level20 fleet · the 100 triple party sweep",
+            Account: farmLevel20FleetMatrix[0].Accounts[0],
+            Timeout: farmLevel20FleetTimeout(),
+            Description: "Start: 300 melee elven fighters (temp234 " +
+                "through temp533) reset as 100 party triples at level " +
+                "20 with the Giran-buyable D-grade shield kit. Flow: " +
+                "every triple is one party of three sharing one " +
+                "distinct existing level-20 eligible elven cell, the " +
+                "100 cells chosen evenly across the 133 eligible " +
+                "cells of the elven registry (no new farm points, no " +
+                "Dion). The 300 sessions launch paced to respect the " +
+                "login flood limits, farm the shared window " +
+                "(SWARM_FARM_LEVEL20_FLEET_MINUTES, default 10.0 " +
+                "minutes) and write the ranked JSON report under " +
+                "runs/. Pass: all 300 bots enter the world, hold the " +
+                "window, wear a melee weapon and at least two thirds " +
+                "of the triples score a kill, and the best triple " +
+                "beats the 47710 adena/hour baseline.",
+            Scenario: farmLevel20FleetScenario,
+        },
         {
             ID:      farmLevel20ScenarioID,
             Title:   "farm level20 · the 30 triple D-grade matrix",

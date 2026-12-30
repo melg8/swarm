@@ -619,8 +619,9 @@ func farmMatrixPartyHub(triple farmEfficiencyTriple) *party.Hub {
 
     return party.NewHub(&party.Config{
         Groups: []party.Group{{
-            Leader:  triple.Accounts[0],
-            Members: members,
+            Leader:      triple.Accounts[0],
+            Members:     members,
+            GatherFirst: false,
         }},
     })
 }
@@ -982,9 +983,29 @@ type farmMatrixPlan struct {
     Triples       []farmEfficiencyTriple
     Kit           func(gear string) []ResetItem
     Stagger       time.Duration
+    EnsurePause   time.Duration
+    OnlineWait    time.Duration
     FarmLevel     int32
     SamplePeriod  time.Duration
     ShutdownGrace time.Duration
+}
+
+// ensureGap answers the pause between two character ensures of the plan.
+func (p farmMatrixPlan) ensureGap() time.Duration {
+    if p.EnsurePause > 0 {
+        return p.EnsurePause
+    }
+
+    return ensurePause
+}
+
+// onlineDeadline answers the world entry wait of the plan.
+func (p farmMatrixPlan) onlineDeadline() time.Duration {
+    if p.OnlineWait > 0 {
+        return p.OnlineWait
+    }
+
+    return onlineWait
 }
 
 // prepareFarmMatrix resolves every slot, creates the missing temp characters,
@@ -1009,7 +1030,7 @@ func prepareFarmMatrix(
                 return nil, fmt.Errorf("ensure character %s: %w",
                     slot.Account, err)
             }
-            time.Sleep(ensurePause)
+            time.Sleep(plan.ensureGap())
             test.appendLog(fmt.Sprintf("%s: slot %s wakes on %s at"+
                 " (%d, %d, %d)", plan.Prefix, slot.Account,
                 farmMatrixSlotLabel(slot), slot.X, slot.Y, slot.Z))
@@ -1023,7 +1044,7 @@ func prepareFarmMatrix(
                 reset.Account, err)
         }
     }
-    time.Sleep(ensurePause)
+    time.Sleep(plan.ensureGap())
     bots := make([]*farmEfficiencyBot, 0, len(resets))
     for i, triple := range plan.Triples {
         for _, slot := range allSlots[i] {
@@ -1089,9 +1110,12 @@ func launchFarmMatrix(
 // updates the online check with the full count.
 func waitFarmMatrixOnline(
     ctx context.Context, bots []*farmEfficiencyBot, test *Test,
-    period time.Duration,
+    period time.Duration, wait time.Duration,
 ) error {
-    deadline := time.Now().Add(onlineWait)
+    if wait <= 0 {
+        wait = onlineWait
+    }
+    deadline := time.Now().Add(wait)
     entered := make([]bool, len(bots))
     count := 0
     for {
@@ -1116,7 +1140,7 @@ func waitFarmMatrixOnline(
         }
         test.updateCheck(checkOnline, false, detail)
         if time.Now().After(deadline) {
-            return fmt.Errorf("only %s within %s", detail, onlineWait)
+            return fmt.Errorf("only %s within %s", detail, wait)
         }
         select {
         case <-ctx.Done():
@@ -1402,7 +1426,7 @@ func runFarmMatrixScenario(
     defer cancelSession()
     launchFarmMatrix(sessionCtx, m, test, bots, spec.Plan)
     if err := waitFarmMatrixOnline(ctx, bots, test,
-        spec.Plan.SamplePeriod); err != nil {
+        spec.Plan.SamplePeriod, spec.Plan.onlineDeadline()); err != nil {
         cancelSession()
         joinFarmMatrix(bots, spec.Plan.ShutdownGrace,
             spec.Plan.SamplePeriod)
@@ -1429,6 +1453,8 @@ func farmEfficiencyPlan() farmMatrixPlan {
         Triples:       farmEfficiencyTriples,
         Kit:           farmEfficiencyKit,
         Stagger:       farmEfficiencyStagger,
+        EnsurePause:   ensurePause,
+        OnlineWait:    onlineWait,
         FarmLevel:     0,
         SamplePeriod:  farmEfficiencySamplePeriod,
         ShutdownGrace: farmEfficiencyShutdownGrace,

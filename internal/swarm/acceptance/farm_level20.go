@@ -511,20 +511,21 @@ func farmLevel20VerdictError(broken []string) error {
     return farmVerdictError("level20", broken)
 }
 
-// finalizeFarmLevel20 builds the ranked report, updates the checks, writes
-// the JSON artifact, logs the summaries, best row and report path and answers
-// the verdict.
-func finalizeFarmLevel20(
+// finalizeFarmLevel20Report builds the ranked report of one level 20 matrix
+// variant, updates the checks, writes the JSON artifact, logs the summaries,
+// best row and report path and answers the verdict.
+func finalizeFarmLevel20Report(
     test *Test, bots []*farmEfficiencyBot, window, ran time.Duration,
+    triples []farmEfficiencyTriple, prefix string,
+    reportPath func(time.Time) string, verdict string,
 ) error {
-    reports := make([]farmTripleReport, 0,
-        len(farmLevel20Triples))
-    for _, triple := range farmLevel20Triples {
+    reports := make([]farmTripleReport, 0, len(triples))
+    for _, triple := range triples {
         reports = append(reports,
             farmEfficiencyTripleReport(triple, bots, ran))
     }
     ranked := rankFarmTriples(reports)
-    logFarmRankedReports(test, "farm-level20", ranked)
+    logFarmRankedReports(test, prefix, ranked)
     best, bestRate := farmBestTriple(ranked)
     var report farmLevel20Report
     report.GeneratedAt = time.Now().UTC().Format(time.RFC3339)
@@ -539,23 +540,33 @@ func finalizeFarmLevel20(
         farmLevel20BaselineAdenaPerHour * 100
     report.Target = farmLevel20BaselineAdenaPerHour
     broken := applyFarmLevel20Checks(test, ranked, window, ran)
-    path := farmLevel20ReportPath(time.Now())
+    path := reportPath(time.Now())
     if err := writeFarmLevel20Report(report, path); err != nil {
-        test.appendLog("farm-level20: the JSON report failed: " +
+        test.appendLog(prefix + ": the JSON report failed: " +
             err.Error())
         broken = append(broken, "report ("+err.Error()+")")
     } else {
-        test.appendLog("farm-level20: JSON report " + path)
+        test.appendLog(prefix + ": JSON report " + path)
     }
     if len(ranked) > 0 {
-        test.appendLog(fmt.Sprintf("farm-level20: best %s at"+
+        test.appendLog(fmt.Sprintf("%s: best %s at"+
             " %.0f adena/hour vs baseline %.0f (%.1f%%)",
-            ranked[0].Label, ranked[0].AdenaPerHour,
+            prefix, ranked[0].Label, ranked[0].AdenaPerHour,
             farmLevel20BaselineAdenaPerHour,
             report.BestVsBaselinePct))
     }
 
-    return farmLevel20VerdictError(broken)
+    return farmVerdictError(verdict, broken)
+}
+
+// finalizeFarmLevel20 builds the ranked report of the 30 triple matrix and
+// answers the level 20 verdict.
+func finalizeFarmLevel20(
+    test *Test, bots []*farmEfficiencyBot, window, ran time.Duration,
+) error {
+    return finalizeFarmLevel20Report(test, bots, window, ran,
+        farmLevel20Triples, "farm-level20", farmLevel20ReportPath,
+        "level20")
 }
 
 // farmLevel20Plan returns the level 20 scenario plan.
@@ -565,6 +576,8 @@ func farmLevel20Plan() farmMatrixPlan {
         Triples:       farmLevel20Triples,
         Kit:           farmLevel20Kit,
         Stagger:       farmLevel20Stagger,
+        EnsurePause:   ensurePause,
+        OnlineWait:    onlineWait,
         FarmLevel:     farmLevel20Level,
         SamplePeriod:  farmLevel20SamplePeriod,
         ShutdownGrace: farmLevel20ShutdownGrace,

@@ -24,7 +24,7 @@ import (
 func TestFarmLevel20Definition(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    def := defs[0]
+    def := defs[1]
     require.Equal(t, farmLevel20ScenarioID, def.ID)
     require.Equal(t, "temp144", def.Account)
     require.Equal(t, farmLevel20Timeout(), def.Timeout)
@@ -696,38 +696,9 @@ func TestFarmLevel20IdleBotAndTripleLine(t *testing.T) {
 // finalize can rank every triple: every bot earns 2000 adena and one kill
 // over the three minute window.
 func farmLevel20TestBots() []*farmEfficiencyBot {
-    start := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
-    end := start.Add(3 * time.Minute)
-    bots := make([]*farmEfficiencyBot, 0, 90)
-    for _, triple := range farmLevel20Triples {
-        for _, account := range triple.Accounts {
-            bots = append(bots, &farmEfficiencyBot{
-                triple: triple,
-                slot: farmEfficiencySlot{
-                    Account: account,
-                    Cell:    triple.Cells[0],
-                    X:       0,
-                    Y:       0,
-                    Z:       0,
-                },
-                manager: nil,
-                samples: []farmBotSample{
-                    {
-                        At: start, Online: true, Adena: 0, Kills: 0,
-                        Level: 20, HPPct: 100, ManaPct: 100,
-                        WeaponWorn: true,
-                    },
-                    {
-                        At: end, Online: true, Adena: 2000, Kills: 1,
-                        Level: 20, HPPct: 100, ManaPct: 100,
-                        WeaponWorn: true,
-                    },
-                },
-            })
-        }
-    }
-
-    return bots
+    return farmSyntheticTestBots(farmLevel20Triples,
+        time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC),
+        3*time.Minute, 2000)
 }
 
 // TestFarmLevel20Finalize pins the ranked report, the JSON artifact and the

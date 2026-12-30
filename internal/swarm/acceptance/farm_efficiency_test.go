@@ -23,7 +23,7 @@ import (
 func TestFarmEfficiencyDefinition(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    def := defs[1]
+    def := defs[2]
     require.Equal(t, farmEfficiencyScenarioID, def.ID)
     require.Equal(t, "temp30", def.Account)
     require.Equal(t, farmEfficiencyTimeout(), def.Timeout)
@@ -882,4 +882,44 @@ func TestFarmEfficiencyCellIndex(t *testing.T) {
         require.Equal(t, cell.FocusX, found.FocusX)
         require.Equal(t, cell.FocusY, found.FocusY)
     }
+}
+
+// farmSyntheticTestBots builds one synthetic triple bot set: every bot
+// starts online with no adena and ends after the window with the given
+// adena and one kill, so finalize can rank the whole matrix.
+func farmSyntheticTestBots(
+    triples []farmEfficiencyTriple, start time.Time, window time.Duration,
+    adena int32,
+) []*farmEfficiencyBot {
+    end := start.Add(window)
+    bots := make([]*farmEfficiencyBot, 0, len(triples)*3)
+    for _, triple := range triples {
+        for _, account := range triple.Accounts {
+            bots = append(bots, &farmEfficiencyBot{
+                triple: triple,
+                slot: farmEfficiencySlot{
+                    Account: account,
+                    Cell:    triple.Cells[0],
+                    X:       0,
+                    Y:       0,
+                    Z:       0,
+                },
+                manager: nil,
+                samples: []farmBotSample{
+                    {
+                        At: start, Online: true, Adena: 0, Kills: 0,
+                        Level: 20, HPPct: 100, ManaPct: 100,
+                        WeaponWorn: true,
+                    },
+                    {
+                        At: end, Online: true, Adena: adena, Kills: 1,
+                        Level: 20, HPPct: 100, ManaPct: 100,
+                        WeaponWorn: true,
+                    },
+                },
+            })
+        }
+    }
+
+    return bots
 }

@@ -65,17 +65,18 @@ func TestFullDressDefinition(t *testing.T) {
     // (the level 20 D-grade matrix does now, the farm efficiency matrix
     // follows, then the scroll escape, the city shopping errand, the
     // kite timing probe and the archer fleet audit).
-    require.Equal(t, farmLevel20ScenarioID, Definitions()[0].ID)
-    require.Equal(t, farmEfficiencyScenarioID, Definitions()[1].ID)
-    require.Equal(t, scrollEscapeScenarioID, Definitions()[2].ID)
-    require.Equal(t, cityShoppingScenarioID, Definitions()[3].ID)
-    require.Equal(t, kiteProbeScenarioID, Definitions()[4].ID)
-    require.Equal(t, archerFleetScenarioID, Definitions()[5].ID)
-    require.Equal(t, archerKiteScenarioID, Definitions()[6].ID)
-    require.Equal(t, "plaza-herbiel", Definitions()[7].ID)
-    require.Equal(t, "delevel", Definitions()[8].ID)
-    require.Equal(t, "church-entry", Definitions()[9].ID)
-    require.Equal(t, "full-dress", Definitions()[10].ID)
+    require.Equal(t, farmLevel20FleetScenarioID, Definitions()[0].ID)
+    require.Equal(t, farmLevel20ScenarioID, Definitions()[1].ID)
+    require.Equal(t, farmEfficiencyScenarioID, Definitions()[2].ID)
+    require.Equal(t, scrollEscapeScenarioID, Definitions()[3].ID)
+    require.Equal(t, cityShoppingScenarioID, Definitions()[4].ID)
+    require.Equal(t, kiteProbeScenarioID, Definitions()[5].ID)
+    require.Equal(t, archerFleetScenarioID, Definitions()[6].ID)
+    require.Equal(t, archerKiteScenarioID, Definitions()[7].ID)
+    require.Equal(t, "plaza-herbiel", Definitions()[8].ID)
+    require.Equal(t, "delevel", Definitions()[9].ID)
+    require.Equal(t, "church-entry", Definitions()[10].ID)
+    require.Equal(t, "full-dress", Definitions()[11].ID)
 }
 
 // TestFullDressResetNakedWithTheWholeBag pins the injected start

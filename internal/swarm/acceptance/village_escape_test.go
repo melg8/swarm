@@ -51,16 +51,16 @@ func newVillageEscapeBot() *state.Bot {
 func TestVillageEscapeLeadsTheWebUIList(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    require.Equal(t, "village-escape", defs[11].ID,
+    require.Equal(t, "village-escape", defs[12].ID,
         "the village escape scenario owns the twelfth list slot")
-    require.Equal(t, escapeAccount, defs[11].Account)
-    require.Equal(t, villageEscapeTimeout, defs[11].Timeout)
-    require.NotNil(t, defs[11].Scenario)
+    require.Equal(t, escapeAccount, defs[12].Account)
+    require.Equal(t, villageEscapeTimeout, defs[12].Timeout)
+    require.NotNil(t, defs[12].Scenario)
     for _, needle := range []string{
         "45768 49848 -3056", "level 15", "Brandish",
         "1312 adena", "two minutes", "3000+ units",
     } {
-        require.Contains(t, defs[11].Description, needle)
+        require.Contains(t, defs[12].Description, needle)
     }
 }
 

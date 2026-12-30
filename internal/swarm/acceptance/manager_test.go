@@ -66,7 +66,7 @@ func TestDefinitionsAreSane(t *testing.T) {
 }
 
 // TestDefinitionsUseTempAccounts pins the temp account contract: the
-// scenarios own temp1 through temp233 (the water scenarios hold temp89
+// scenarios own temp1 through temp533 (the water scenarios hold temp89
 // and temp99) and never collide with the -bots fleet accounts
 // (unittest1, unittest2, ...).
 func TestDefinitionsUseTempAccounts(t *testing.T) {
@@ -104,7 +104,57 @@ func TestDefinitionsUseTempAccounts(t *testing.T) {
             "temp214", "temp215", "temp216", "temp217", "temp218",
             "temp219", "temp220", "temp221", "temp222", "temp223",
             "temp224", "temp225", "temp226", "temp227", "temp228",
-            "temp229", "temp230", "temp231", "temp232", "temp233":
+            "temp229", "temp230", "temp231", "temp232", "temp233",
+            "temp234", "temp235", "temp236", "temp237", "temp238", "temp239",
+            "temp240", "temp241", "temp242", "temp243", "temp244", "temp245",
+            "temp246", "temp247", "temp248", "temp249", "temp250", "temp251",
+            "temp252", "temp253", "temp254", "temp255", "temp256", "temp257",
+            "temp258", "temp259", "temp260", "temp261", "temp262", "temp263",
+            "temp264", "temp265", "temp266", "temp267", "temp268", "temp269",
+            "temp270", "temp271", "temp272", "temp273", "temp274", "temp275",
+            "temp276", "temp277", "temp278", "temp279", "temp280", "temp281",
+            "temp282", "temp283", "temp284", "temp285", "temp286", "temp287",
+            "temp288", "temp289", "temp290", "temp291", "temp292", "temp293",
+            "temp294", "temp295", "temp296", "temp297", "temp298", "temp299",
+            "temp300", "temp301", "temp302", "temp303", "temp304", "temp305",
+            "temp306", "temp307", "temp308", "temp309", "temp310", "temp311",
+            "temp312", "temp313", "temp314", "temp315", "temp316", "temp317",
+            "temp318", "temp319", "temp320", "temp321", "temp322", "temp323",
+            "temp324", "temp325", "temp326", "temp327", "temp328", "temp329",
+            "temp330", "temp331", "temp332", "temp333", "temp334", "temp335",
+            "temp336", "temp337", "temp338", "temp339", "temp340", "temp341",
+            "temp342", "temp343", "temp344", "temp345", "temp346", "temp347",
+            "temp348", "temp349", "temp350", "temp351", "temp352", "temp353",
+            "temp354", "temp355", "temp356", "temp357", "temp358", "temp359",
+            "temp360", "temp361", "temp362", "temp363", "temp364", "temp365",
+            "temp366", "temp367", "temp368", "temp369", "temp370", "temp371",
+            "temp372", "temp373", "temp374", "temp375", "temp376", "temp377",
+            "temp378", "temp379", "temp380", "temp381", "temp382", "temp383",
+            "temp384", "temp385", "temp386", "temp387", "temp388", "temp389",
+            "temp390", "temp391", "temp392", "temp393", "temp394", "temp395",
+            "temp396", "temp397", "temp398", "temp399", "temp400", "temp401",
+            "temp402", "temp403", "temp404", "temp405", "temp406", "temp407",
+            "temp408", "temp409", "temp410", "temp411", "temp412", "temp413",
+            "temp414", "temp415", "temp416", "temp417", "temp418", "temp419",
+            "temp420", "temp421", "temp422", "temp423", "temp424", "temp425",
+            "temp426", "temp427", "temp428", "temp429", "temp430", "temp431",
+            "temp432", "temp433", "temp434", "temp435", "temp436", "temp437",
+            "temp438", "temp439", "temp440", "temp441", "temp442", "temp443",
+            "temp444", "temp445", "temp446", "temp447", "temp448", "temp449",
+            "temp450", "temp451", "temp452", "temp453", "temp454", "temp455",
+            "temp456", "temp457", "temp458", "temp459", "temp460", "temp461",
+            "temp462", "temp463", "temp464", "temp465", "temp466", "temp467",
+            "temp468", "temp469", "temp470", "temp471", "temp472", "temp473",
+            "temp474", "temp475", "temp476", "temp477", "temp478", "temp479",
+            "temp480", "temp481", "temp482", "temp483", "temp484", "temp485",
+            "temp486", "temp487", "temp488", "temp489", "temp490", "temp491",
+            "temp492", "temp493", "temp494", "temp495", "temp496", "temp497",
+            "temp498", "temp499", "temp500", "temp501", "temp502", "temp503",
+            "temp504", "temp505", "temp506", "temp507", "temp508", "temp509",
+            "temp510", "temp511", "temp512", "temp513", "temp514", "temp515",
+            "temp516", "temp517", "temp518", "temp519", "temp520", "temp521",
+            "temp522", "temp523", "temp524", "temp525", "temp526", "temp527",
+            "temp528", "temp529", "temp530", "temp531", "temp532", "temp533":
         default:
             t.Fatalf("scenario %s owns the unexpected account %s",
                 def.ID, def.Account)
