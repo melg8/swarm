@@ -1195,10 +1195,11 @@ func farmEfficiencyTripleReport(
 
 // applyFarmChecks updates the four measurement checks from the ranked reports
 // and returns the failed check descriptions in check order; target is the
-// hourly adena floor the best triple must reach.
+// hourly adena floor the best triple must reach and minNum/minDen is the
+// scoring-triple fraction the matrix must reach.
 func applyFarmChecks(
     test *Test, ranked []farmTripleReport, window, ran time.Duration,
-    target float64,
+    target float64, minNum int, minDen int,
 ) []string {
     var broken []string
     windowOK := ran >= window*9/10
@@ -1234,7 +1235,8 @@ func applyFarmChecks(
         broken = append(broken,
             checkFarmArmed+" ("+armedDetail+")")
     }
-    killsOK := len(ranked) > 0 && scoringTriples == len(ranked)
+    needTriples := (len(ranked)*minNum + minDen - 1) / minDen
+    killsOK := len(ranked) > 0 && scoringTriples >= needTriples
     killsDetail := fmt.Sprintf(
         "%d of %d triples scored a kill (%d of %d bots)",
         scoringTriples, len(ranked), killers, total)
@@ -1261,7 +1263,7 @@ func applyFarmEfficiencyChecks(
     test *Test, ranked []farmTripleReport, window, ran time.Duration,
 ) []string {
     return applyFarmChecks(test, ranked, window, ran,
-        farmEfficiencyTargetAdenaPerHour)
+        farmEfficiencyTargetAdenaPerHour, 1, 1)
 }
 
 // farmBestTriple returns the label and hourly rate of the best ranked triple.

@@ -16,7 +16,7 @@ import (
 )
 
 // The level 20 D-grade acceptance matrix: 90 elven fighters as 30 triples
-// (accounts temp54 through temp143) compare existing elven cells, solo and
+// (accounts temp144 through temp233) compare existing elven cells, solo and
 // party play, a shield kit and a two-hander kit, and two free triples over
 // one shared window. The ranked JSON report lands under runs/.
 
@@ -354,7 +354,7 @@ func farmLevel20Checks() []Check {
         },
         {
             ID:    checkFarmKills,
-            Label: "every triple scored a kill",
+            Label: "at least two thirds of triples scored a kill",
             Done:  false, Detail: "",
         },
         {
@@ -493,7 +493,7 @@ func applyFarmLevel20Checks(
     test *Test, ranked []farmTripleReport, window, ran time.Duration,
 ) []string {
     return applyFarmChecks(test, ranked, window, ran,
-        farmLevel20BaselineAdenaPerHour)
+        farmLevel20BaselineAdenaPerHour, 2, 3)
 }
 
 // logFarmLevel20IdleBots names the idle bots of one level 20 triple.

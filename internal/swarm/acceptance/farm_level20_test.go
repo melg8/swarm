@@ -586,6 +586,42 @@ func TestFarmLevel20ApplyChecksPass(t *testing.T) {
     require.Contains(t, test.checks[4].Detail, "47710")
 }
 
+// TestFarmLevel20ApplyChecksKillQuorum pins the two thirds kill quorum: two
+// scoring triples of three pass, one of three fails the kills check.
+func TestFarmLevel20ApplyChecksKillQuorum(t *testing.T) {
+    scored := func(scoring int) []farmTripleReport {
+        reports := make([]farmTripleReport, 0, 3)
+        for i := range 3 {
+            kills := int64(0)
+            if i < scoring {
+                kills = 1
+            }
+            reports = append(reports, farmTripleReport{
+                Label:        fmt.Sprintf("t%d", i),
+                AdenaPerHour: farmLevel20BaselineAdenaPerHour + 1,
+                Bots: []farmBotStats{{
+                    WeaponWorn: true, Kills: kills,
+                }},
+            })
+        }
+
+        return reports
+    }
+    test := &Test{}
+    test.setChecks(farmLevel20Checks())
+    broken := applyFarmLevel20Checks(test, scored(2),
+        3*time.Minute, 3*time.Minute)
+    require.Empty(t, broken)
+    require.True(t, test.checks[3].Done)
+    test = &Test{}
+    test.setChecks(farmLevel20Checks())
+    broken = applyFarmLevel20Checks(test, scored(1),
+        3*time.Minute, 3*time.Minute)
+    require.Len(t, broken, 1)
+    require.Contains(t, broken[0], checkFarmKills)
+    require.Contains(t, test.checks[3].Detail, "1 of 3 triples")
+}
+
 // TestFarmLevel20ApplyChecksFail pins the failing verdict: a truncated
 // window, missing weapon, no kills and a below-baseline rate each fail their
 // check in order and the verdict error names every failed check.

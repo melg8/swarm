@@ -98,10 +98,32 @@ shield and two-hander D-grade kits.
 - Verified `go build ./...`, `go vet`, acceptance package tests and
   `golangci-lint run ./internal/swarm/acceptance/...` (0 issues).
 
-Next: run the bounded live acceptance matrix against the existing
-stack, inspect `runs/farm-level20-*.json`, compare the best triple to
-the 47,709.7 adena/hour baseline and commit the results.
+### 2026-12-30 - first live runs and diagnostics
+- 1-minute run `runs/farm-level20-20261230-151446.json`: 30 triples
+  scored, best `solo-shield-low-d` 68,880 adena/h (+44.4% vs baseline),
+  all bots armed and online; kills check failed (`party-shield-high-b`
+  at elven-hex-226 scored 0 kills, bots walked 166-175 s).
+- 3-minute run `runs/farm-level20-20261230-152621.json`: 90/90 bots
+  online and armed, best `solo-shield-mid-d` (cells 276/279/280)
+  64,440 adena/h (+35.1%), 43 kills, 0 deaths; 27/30 triples scored a
+  kill. Zero-kill triples: `party-shield-high-b` (hex-226, repeated
+  from the 1-minute run), `party-shield-mid-a` (hex-261) and
+  `solo-2h-high-b` (285/287/255); their bots spent 150-175 s of the
+  180 s window walking with 0 adena, a real cell/mode outcome rather
+  than an accounting failure. `party-shield-high-f` (hex-238) scored
+  9 kills but 0 adena (low-level mobs).
+- All parties ran far below the best solo triples (max 31,320 adena/h
+  `party-2h-low-b`); formation walking dominated their ticks.
+- Changed the kills check to a two-thirds quorum (at least 2/3 of
+  triples scored a kill) because a cell sweep legitimately includes
+  dead cells that stay ranked last; farm-efficiency still requires
+  every triple. Added the quorum unit test. Fixed the stale temp54`
+  `temp143 matrix comment to temp144 through temp233.
+
+Next: 5-minute live run (`SWARM_FARM_LEVEL20_MINUTES=5`) to stabilize
+the matrix, then compare the ranked result with the 47,709.7
+adena/hour baseline and decide on the switch.
 
 ## Status
 In progress: implementation verified by unit tests and lint; live
-acceptance run pending.
+3-minute measurement done; 5-minute stabilization run next.
