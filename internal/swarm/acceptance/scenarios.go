@@ -93,15 +93,39 @@ const villageEscapeTimeout = 5 * time.Minute
 const fullDressTimeout = 5 * time.Minute
 
 // Definitions returns the acceptance scenario list the web UI serves: the
-// farm efficiency matrix, the scroll escape, the city shopping errand, the
-// world entry burst of the auto equipment, the village escape of the
-// refused-click dump, the farm readiness round, plus the in-process mirrors
-// of the two e2e harnesses (tools/mobius_e2e.sh and tools/proxy_e2e.sh), so
-// the whole suite runs from one place.
+// level 20 D-grade farm matrix, the farm efficiency matrix, the scroll
+// escape, the city shopping errand, the world entry burst of the auto
+// equipment, the village escape of the refused-click dump, the farm readiness
+// round, plus the in-process mirrors of the two e2e harnesses
+// (tools/mobius_e2e.sh and tools/proxy_e2e.sh), so the whole suite runs from
+// one place.
 //
 //nolint:funlen,maintidx // the scenario registry is one linear table by design
 func Definitions() []TestDef {
     return []TestDef{
+        {
+            ID:      farmLevel20ScenarioID,
+            Title:   "farm level20 · the 30 triple D-grade matrix",
+            Account: farmLevel20Triples[0].Accounts[0],
+            Timeout: farmLevel20Timeout(),
+            Description: "Start: 90 melee elven fighters (temp144 " +
+                "through temp233) reset as 30 triples at level 20 with " +
+                "Giran-buyable D-grade shield and two-hander kits. " +
+                "Flow: the matrix compares solo and party play, " +
+                "pinned and free cells and the existing elven cell " +
+                "bands; every pinned triple takes disjoint cells of " +
+                "the elven registry, party triples share one cell and " +
+                "the two free triples wake at the neutral elven " +
+                "hunting-ground staging point. The 90 sessions launch " +
+                "staggered, farm the shared window " +
+                "(SWARM_FARM_LEVEL20_MINUTES, default 3.0 minutes) " +
+                "and write the ranked JSON report under runs/ with " +
+                "the baseline comparison. Pass: all 90 bots enter " +
+                "the world, hold the window, wear a melee weapon and " +
+                "score a kill, and the best triple beats the 47710 " +
+                "adena/hour baseline.",
+            Scenario: farmLevel20Scenario,
+        },
         {
             ID:      farmEfficiencyScenarioID,
             Title:   "farm efficiency · the 24 bot melee matrix",

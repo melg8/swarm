@@ -275,6 +275,14 @@ func farmEfficiencyCellIndex() map[string]huntdata.Cell {
     return index
 }
 
+// farmKitHands counts the hand gear and potion stacks of one kit.
+type farmKitHands struct {
+    rhand   int
+    lrhand  int
+    shields int
+    potions int
+}
+
 // validateFarmEfficiencyKit checks one gear kit: twelve wearables plus one
 // healing potion stack, one weapon in the right hand, one shield in the
 // left hand and no adena.
@@ -283,76 +291,86 @@ func validateFarmEfficiencyKit(gear string, kit []ResetItem) error {
         return fmt.Errorf("%s kit holds %d rows, want %d", gear,
             len(kit), farmEfficiencyKitRows)
     }
-    weapons, shields, potions, err := farmEfficiencyKitHands(gear, kit)
+    hands, err := countFarmKitHands(gear, kit)
     if err != nil {
         return err
     }
-    if weapons != 1 || shields != 1 {
+    if hands.rhand != 1 || hands.shields != 1 {
         return fmt.Errorf("%s kit has %d weapons and %d shields, want 1/1",
-            gear, weapons, shields)
+            gear, hands.rhand, hands.shields)
     }
-    if potions != 1 {
+    if hands.potions != 1 {
         return fmt.Errorf("%s kit has %d potion stacks, want 1",
-            gear, potions)
+            gear, hands.potions)
     }
 
     return nil
 }
 
-// farmEfficiencyKitHands validates every kit row and counts the hand gear
-// and the potion stack.
-func farmEfficiencyKitHands(gear string, kit []ResetItem) (
-    weapons, shields, potions int, err error,
-) {
+// countFarmKitHands validates every kit row and counts the hand gear and the
+// potion stack; every row must be wearable or the potion and no adena rides
+// the list.
+func countFarmKitHands(
+    gear string, kit []ResetItem,
+) (farmKitHands, error) {
+    var hands farmKitHands
     for _, item := range kit {
         if item.Count <= 0 {
-            return 0, 0, 0, fmt.Errorf(
+            return hands, fmt.Errorf(
                 "%s kit item %d has a non-positive count",
                 gear, item.ItemID)
         }
         if item.ItemID == adenaItemID {
-            return 0, 0, 0, fmt.Errorf("%s kit must not inject adena",
-                gear)
+            return hands, fmt.Errorf("%s kit must not inject adena", gear)
         }
         if item.ItemID == farmEfficiencyPotionID {
-            potions++
+            hands.potions++
 
             continue
         }
         stats, ok := npcdata.ItemGearStats(item.ItemID)
         if !ok {
-            return 0, 0, 0, fmt.Errorf("%s kit item %d has no gear stats",
+            return hands, fmt.Errorf("%s kit item %d has no gear stats",
                 gear, item.ItemID)
         }
         if stats.Type == "" || stats.BodyPart == "" {
-            return 0, 0, 0, fmt.Errorf(
-                "%s kit item %d is not wearable", gear, item.ItemID)
+            return hands, fmt.Errorf("%s kit item %d is not wearable",
+                gear, item.ItemID)
         }
-        if stats.Type == "Weapon" && stats.BodyPart == "rhand" {
-            weapons++
+        if stats.Type == "Weapon" {
+            switch stats.BodyPart {
+            case "rhand":
+                hands.rhand++
+            case "lrhand":
+                hands.lrhand++
+            }
         }
         if stats.Type == "Armor" && stats.BodyPart == "lhand" {
-            shields++
+            hands.shields++
         }
     }
 
-    return weapons, shields, potions, nil
+    return hands, nil
 }
 
-// validateFarmEfficiencyTriples checks the matrix: unique labels and accounts,
-// valid levels and kits, known cells and disjoint cell sets across pinned
-// triples, with the free triples carrying no cell at all.
-func validateFarmEfficiencyTriples(triples []farmEfficiencyTriple) error {
+// validateFarmMatrix checks the matrix shared by the farm scenario tables:
+// unique labels and accounts, valid per-row metadata and kits, known cells
+// and disjoint cell sets across pinned triples, with free triples carrying no
+// cell at all.
+func validateFarmMatrix(
+    name string, triples []farmEfficiencyTriple,
+    validateMeta func(farmEfficiencyTriple) error,
+) error {
     if len(triples) == 0 {
-        return errors.New("farm efficiency matrix is empty")
+        return fmt.Errorf("%s matrix is empty", name)
     }
     cells := farmEfficiencyCellIndex()
     labels := make(map[string]bool, len(triples))
     accounts := make(map[string]bool, len(triples)*3)
     usedCells := make(map[string]bool, len(triples)*3)
     for _, triple := range triples {
-        if err := validateFarmEfficiencyTriple(triple, cells, labels,
-            accounts, usedCells); err != nil {
+        if err := validateFarmMatrixTriple(name, triple, cells, labels,
+            accounts, usedCells, validateMeta); err != nil {
             return err
         }
     }
@@ -360,29 +378,36 @@ func validateFarmEfficiencyTriples(triples []farmEfficiencyTriple) error {
     return nil
 }
 
-// validateFarmEfficiencyTriple checks one matrix row against the seen
-// labels, accounts and pinned cells.
-func validateFarmEfficiencyTriple(
-    triple farmEfficiencyTriple, cells map[string]huntdata.Cell,
+// validateFarmMatrixTriple checks one matrix row against the seen labels,
+// accounts and pinned cells.
+func validateFarmMatrixTriple(
+    name string, triple farmEfficiencyTriple,
+    cells map[string]huntdata.Cell,
     labels, accounts, usedCells map[string]bool,
+    validateMeta func(farmEfficiencyTriple) error,
 ) error {
     if triple.Label == "" {
-        return errors.New("farm efficiency triple has an empty label")
+        return fmt.Errorf("%s triple has an empty label", name)
     }
     if labels[triple.Label] {
-        return fmt.Errorf("duplicate farm efficiency label %s",
-            triple.Label)
+        return fmt.Errorf("duplicate %s label %s", name, triple.Label)
     }
     labels[triple.Label] = true
-    if err := validateFarmEfficiencyTripleMeta(triple); err != nil {
+    if err := validateMeta(triple); err != nil {
         return err
     }
-    localCells, err := collectFarmEfficiencyCells(triple, cells, accounts)
+    localCells, err := collectFarmMatrixCells(name, triple, cells, accounts)
     if err != nil {
         return err
     }
 
-    return claimFarmEfficiencyCells(triple.Label, localCells, usedCells)
+    return claimFarmMatrixCells(triple.Label, localCells, usedCells)
+}
+
+// validateFarmEfficiencyTriples checks the efficiency matrix.
+func validateFarmEfficiencyTriples(triples []farmEfficiencyTriple) error {
+    return validateFarmMatrix("farm efficiency", triples,
+        validateFarmEfficiencyTripleMeta)
 }
 
 // validateFarmEfficiencyTripleMeta checks the level, the gear tier and the
@@ -402,11 +427,11 @@ func validateFarmEfficiencyTripleMeta(triple farmEfficiencyTriple) error {
         farmEfficiencyKit(triple.Gear))
 }
 
-// collectFarmEfficiencyCells registers the three accounts of one triple and
+// collectFarmMatrixCells registers the three accounts of one triple and
 // returns its distinct pinned cells after validating every slot cell.
-func collectFarmEfficiencyCells(
-    triple farmEfficiencyTriple, cells map[string]huntdata.Cell,
-    accounts map[string]bool,
+func collectFarmMatrixCells(
+    name string, triple farmEfficiencyTriple,
+    cells map[string]huntdata.Cell, accounts map[string]bool,
 ) (map[string]bool, error) {
     localCells := make(map[string]bool, 3)
     partyCell := ""
@@ -417,8 +442,7 @@ func collectFarmEfficiencyCells(
                 triple.Label)
         }
         if accounts[account] {
-            return nil, fmt.Errorf("duplicate farm efficiency account %s",
-                account)
+            return nil, fmt.Errorf("duplicate %s account %s", name, account)
         }
         accounts[account] = true
         cellID := triple.Cells[i]
@@ -455,9 +479,9 @@ func collectFarmEfficiencyCells(
     return localCells, nil
 }
 
-// claimFarmEfficiencyCells registers the pinned cells of one triple and
-// rejects a cell another pinned triple already claimed.
-func claimFarmEfficiencyCells(
+// claimFarmMatrixCells registers the pinned cells of one triple and rejects a
+// cell another pinned triple already claimed.
+func claimFarmMatrixCells(
     label string, localCells, usedCells map[string]bool,
 ) error {
     for cellID := range localCells {
@@ -481,10 +505,10 @@ type farmEfficiencySlot struct {
     Z       int32
 }
 
-// farmEfficiencySlots resolves the three spawn positions of one triple: solo
+// farmMatrixSlots resolves the three spawn positions of one triple: solo
 // slots wake on their cell focus, party followers shift +120 on X and Y, and
 // the free triple wakes at the neutral elven hunting-ground staging point.
-func farmEfficiencySlots(
+func farmMatrixSlots(
     triple farmEfficiencyTriple, engine *pathfind.Engine,
 ) ([]farmEfficiencySlot, error) {
     if !triple.Pinned {
@@ -549,12 +573,13 @@ func farmEfficiencyVitals(level int32) (int32, int32, int32) {
         int32(math.Round(float64(gain.CP) * farmEfficiencyConBonus))
 }
 
-// farmEfficiencyReset builds the injected start state of one slot: the triple
-// level bottom experience, an empty wallet and SP, the gear kit in the bag and
-// the stat-scaled vitals of the level (the server recomputes the maxima at
-// login, and a lower current HP lands as a wounded start).
-func farmEfficiencyReset(
+// farmMatrixReset builds the injected start state of one slot: the triple
+// level bottom experience, an empty wallet and SP, the supplied gear kit in
+// the bag and the stat-scaled vitals of the level (the server recomputes the
+// maxima at login, and a lower current HP lands as a wounded start).
+func farmMatrixReset(
     slot farmEfficiencySlot, triple farmEfficiencyTriple,
+    kit []ResetItem,
 ) characterReset {
     hp, mp, cp := farmEfficiencyVitals(triple.Level)
 
@@ -565,7 +590,7 @@ func farmEfficiencyReset(
         Exp:     soakExperienceTable[triple.Level-1],
         SP:      0,
         Adena:   0,
-        Items:   farmEfficiencyKit(triple.Gear),
+        Items:   kit,
         X:       slot.X,
         Y:       slot.Y,
         Z:       slot.Z,
@@ -575,9 +600,16 @@ func farmEfficiencyReset(
     }
 }
 
-// farmEfficiencyPartyHub builds the hub of a party triple: one group led by
-// the first account with all three accounts listed; solo triples get nil.
-func farmEfficiencyPartyHub(triple farmEfficiencyTriple) *party.Hub {
+// farmEfficiencyReset builds the injected start state of one efficiency slot.
+func farmEfficiencyReset(
+    slot farmEfficiencySlot, triple farmEfficiencyTriple,
+) characterReset {
+    return farmMatrixReset(slot, triple, farmEfficiencyKit(triple.Gear))
+}
+
+// farmMatrixPartyHub builds the hub of a party triple: one group led by the
+// first account with all three accounts listed; solo triples get nil.
+func farmMatrixPartyHub(triple farmEfficiencyTriple) *party.Hub {
     if !triple.Party {
         return nil
     }
@@ -591,6 +623,11 @@ func farmEfficiencyPartyHub(triple farmEfficiencyTriple) *party.Hub {
             Members: members,
         }},
     })
+}
+
+// farmEfficiencyPartyHub builds the party hub of one efficiency triple.
+func farmEfficiencyPartyHub(triple farmEfficiencyTriple) *party.Hub {
+    return farmMatrixPartyHub(triple)
 }
 
 // farmBotSample is one periodic observation of a farm bot.
@@ -906,50 +943,66 @@ func farmEfficiencyReportPath(now time.Time) string {
             now.Format("20060102-150405")))
 }
 
-// writeFarmEfficiencyReport marshals and writes the ranked JSON report.
-func writeFarmEfficiencyReport(
-    report farmEfficiencyReport, path string,
-) error {
+// writeFarmReport marshals and writes a ranked farm JSON report.
+func writeFarmReport(path string, report any) error {
     payload, err := json.MarshalIndent(report, "", "  ")
     if err != nil {
-        return fmt.Errorf("marshal farm efficiency report: %w", err)
+        return fmt.Errorf("marshal farm report: %w", err)
     }
     payload = append(payload, '\n')
     if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-        return fmt.Errorf("create farm efficiency report dir: %w", err)
+        return fmt.Errorf("create farm report dir: %w", err)
     }
     file, err := os.OpenFile(path,
         os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
     if err != nil {
-        return fmt.Errorf("open farm efficiency report: %w", err)
+        return fmt.Errorf("open farm report: %w", err)
     }
     defer func() {
         _ = file.Close()
     }()
     if _, err := file.Write(payload); err != nil {
-        return fmt.Errorf("write farm efficiency report: %w", err)
+        return fmt.Errorf("write farm report: %w", err)
     }
 
     return nil
 }
 
-// prepareFarmEfficiency resolves every slot, creates the missing temp
-// characters, logs the wake lines, injects all 24 resets and returns the bots
-// in matrix order.
-func prepareFarmEfficiency(
-    m *Manager, test *Test,
+// writeFarmEfficiencyReport writes the efficiency JSON report.
+func writeFarmEfficiencyReport(
+    report farmEfficiencyReport, path string,
+) error {
+    return writeFarmReport(path, report)
+}
+
+// farmMatrixPlan is the shared plan of one farm matrix scenario: the triple
+// table, the kit lookup, the launch stagger and the delevel farm level.
+type farmMatrixPlan struct {
+    Prefix        string
+    Triples       []farmEfficiencyTriple
+    Kit           func(gear string) []ResetItem
+    Stagger       time.Duration
+    FarmLevel     int32
+    SamplePeriod  time.Duration
+    ShutdownGrace time.Duration
+}
+
+// prepareFarmMatrix resolves every slot, creates the missing temp characters,
+// logs the wake lines, injects all resets and returns the bots in matrix
+// order.
+func prepareFarmMatrix(
+    m *Manager, test *Test, plan farmMatrixPlan,
 ) ([]*farmEfficiencyBot, error) {
-    allSlots := make([][]farmEfficiencySlot, 0,
-        len(farmEfficiencyTriples))
-    for _, triple := range farmEfficiencyTriples {
-        slots, err := farmEfficiencySlots(triple, m.engine)
+    allSlots := make([][]farmEfficiencySlot, 0, len(plan.Triples))
+    for _, triple := range plan.Triples {
+        slots, err := farmMatrixSlots(triple, m.engine)
         if err != nil {
             return nil, err
         }
         allSlots = append(allSlots, slots)
     }
-    resets := make([]characterReset, 0, len(farmEfficiencyTriples)*3)
-    for i, triple := range farmEfficiencyTriples {
+    resets := make([]characterReset, 0, len(plan.Triples)*3)
+    for i, triple := range plan.Triples {
         for _, slot := range allSlots[i] {
             if err := m.ensureCharacter(slot.Account, slot.Account,
                 slot.Account, test.appendLog); err != nil {
@@ -957,10 +1010,11 @@ func prepareFarmEfficiency(
                     slot.Account, err)
             }
             time.Sleep(ensurePause)
-            test.appendLog(fmt.Sprintf("farm-efficiency: slot %s wakes"+
-                " on %s at (%d, %d, %d)", slot.Account,
-                farmEfficiencySlotLabel(slot), slot.X, slot.Y, slot.Z))
-            resets = append(resets, farmEfficiencyReset(slot, triple))
+            test.appendLog(fmt.Sprintf("%s: slot %s wakes on %s at"+
+                " (%d, %d, %d)", plan.Prefix, slot.Account,
+                farmMatrixSlotLabel(slot), slot.X, slot.Y, slot.Z))
+            resets = append(resets, farmMatrixReset(slot, triple,
+                plan.Kit(triple.Gear)))
         }
     }
     for _, reset := range resets {
@@ -971,7 +1025,7 @@ func prepareFarmEfficiency(
     }
     time.Sleep(ensurePause)
     bots := make([]*farmEfficiencyBot, 0, len(resets))
-    for i, triple := range farmEfficiencyTriples {
+    for i, triple := range plan.Triples {
         for _, slot := range allSlots[i] {
             bots = append(bots, &farmEfficiencyBot{
                 triple:  triple,
@@ -985,8 +1039,8 @@ func prepareFarmEfficiency(
     return bots, nil
 }
 
-// farmEfficiencySlotLabel names the target ground of one slot in the log.
-func farmEfficiencySlotLabel(slot farmEfficiencySlot) string {
+// farmMatrixSlotLabel names the target ground of one slot in the log.
+func farmMatrixSlotLabel(slot farmEfficiencySlot) string {
     if slot.Cell == "" {
         return "free"
     }
@@ -994,16 +1048,16 @@ func farmEfficiencySlotLabel(slot farmEfficiencySlot) string {
     return slot.Cell
 }
 
-// launchFarmEfficiency starts the 24 supervised melee sessions staggered two
-// seconds apart: pinned slots lock their cell and party slots join the shared
-// hub of their triple; the default loop profile is the melee fighter.
-func launchFarmEfficiency(
+// launchFarmMatrix starts the supervised melee sessions staggered by the plan:
+// pinned slots lock their cell (and farm level when set) and party slots join
+// the shared hub of their triple; the default loop profile is the fighter.
+func launchFarmMatrix(
     ctx context.Context, m *Manager, test *Test,
-    bots []*farmEfficiencyBot,
+    bots []*farmEfficiencyBot, plan farmMatrixPlan,
 ) {
-    hubs := make(map[string]*party.Hub, len(farmEfficiencyTriples))
-    for _, triple := range farmEfficiencyTriples {
-        if hub := farmEfficiencyPartyHub(triple); hub != nil {
+    hubs := make(map[string]*party.Hub, len(plan.Triples))
+    for _, triple := range plan.Triples {
+        if hub := farmMatrixPartyHub(triple); hub != nil {
             hubs[triple.Label] = hub
         }
     }
@@ -1015,6 +1069,9 @@ func launchFarmEfficiency(
         hook := func(loop *hunt.Loop) {
             if triple.Pinned {
                 loop.SetCellPin(slot.Cell)
+                if plan.FarmLevel > 0 {
+                    loop.SetFarmLevel(plan.FarmLevel)
+                }
             }
             if hub != nil {
                 loop.SetParty(hub, slot.Account)
@@ -1023,15 +1080,16 @@ func launchFarmEfficiency(
         go m.runSessionSupervised(ctx, slot.Account, slot.Account,
             slot.Account, m.proxy, test.appendLog, hook)
         if i+1 < len(bots) {
-            time.Sleep(farmEfficiencyStagger)
+            time.Sleep(plan.Stagger)
         }
     }
 }
 
-// waitFarmEfficiencyOnline waits until all 24 trackers entered the world and
+// waitFarmMatrixOnline waits until every tracker entered the world and
 // updates the online check with the full count.
-func waitFarmEfficiencyOnline(
+func waitFarmMatrixOnline(
     ctx context.Context, bots []*farmEfficiencyBot, test *Test,
+    period time.Duration,
 ) error {
     deadline := time.Now().Add(onlineWait)
     entered := make([]bool, len(bots))
@@ -1063,16 +1121,16 @@ func waitFarmEfficiencyOnline(
         select {
         case <-ctx.Done():
             return fmt.Errorf("cancelled: %w", ctx.Err())
-        case <-time.After(farmEfficiencySamplePeriod):
+        case <-time.After(period):
         }
     }
 }
 
-// sampleFarmEfficiency samples every bot once per period through the window,
+// sampleFarmMatrix samples every bot once per period through the window,
 // including one sample at the start and one at the deadline.
-func sampleFarmEfficiency(
+func sampleFarmMatrix(
     ctx context.Context, bots []*farmEfficiencyBot,
-    deadline time.Time,
+    deadline time.Time, period time.Duration,
 ) {
     for {
         at := time.Now()
@@ -1083,7 +1141,7 @@ func sampleFarmEfficiency(
         if ctx.Err() != nil || !at.Before(deadline) {
             return
         }
-        wait := farmEfficiencySamplePeriod
+        wait := period
         if remain := time.Until(deadline); remain < wait {
             wait = remain
         }
@@ -1095,10 +1153,12 @@ func sampleFarmEfficiency(
     }
 }
 
-// joinFarmEfficiency waits bounded by the shutdown grace for every tracker to
+// joinFarmMatrix waits bounded by the shutdown grace for every tracker to
 // leave the online state.
-func joinFarmEfficiency(bots []*farmEfficiencyBot) {
-    deadline := time.Now().Add(farmEfficiencyShutdownGrace)
+func joinFarmMatrix(
+    bots []*farmEfficiencyBot, grace, period time.Duration,
+) {
+    deadline := time.Now().Add(grace)
     for time.Now().Before(deadline) {
         allIdle := true
         for _, bot := range bots {
@@ -1111,7 +1171,7 @@ func joinFarmEfficiency(bots []*farmEfficiencyBot) {
         if allIdle {
             return
         }
-        time.Sleep(farmEfficiencySamplePeriod)
+        time.Sleep(period)
     }
 }
 
@@ -1133,10 +1193,12 @@ func farmEfficiencyTripleReport(
     return summarizeFarmTriple(triple, stats, window)
 }
 
-// applyFarmEfficiencyChecks updates the four measurement checks from the
-// ranked reports and returns the failed check descriptions in check order.
-func applyFarmEfficiencyChecks(
+// applyFarmChecks updates the four measurement checks from the ranked reports
+// and returns the failed check descriptions in check order; target is the
+// hourly adena floor the best triple must reach.
+func applyFarmChecks(
     test *Test, ranked []farmTripleReport, window, ran time.Duration,
+    target float64,
 ) []string {
     var broken []string
     windowOK := ran >= window*9/10
@@ -1181,15 +1243,10 @@ func applyFarmEfficiencyChecks(
         broken = append(broken,
             checkFarmKills+" ("+killsDetail+")")
     }
-    bestLabel, bestRate := "", 0.0
-    if len(ranked) > 0 {
-        bestLabel = ranked[0].Label
-        bestRate = ranked[0].AdenaPerHour
-    }
-    targetOK := bestRate >= farmEfficiencyTargetAdenaPerHour
+    bestLabel, bestRate := farmBestTriple(ranked)
+    targetOK := bestRate >= target
     targetDetail := fmt.Sprintf("best %s at %.0f adena/hour"+
-        " (target %.0f)", bestLabel, bestRate,
-        farmEfficiencyTargetAdenaPerHour)
+        " (target %.0f)", bestLabel, bestRate, target)
     test.updateCheck(checkFarmTarget, targetOK, targetDetail)
     if !targetOK {
         broken = append(broken,
@@ -1199,39 +1256,77 @@ func applyFarmEfficiencyChecks(
     return broken
 }
 
-// logFarmEfficiencyIdleBots names the bots of one triple that scored no kill
-// in the window, so a single idle slot stays visible without failing the run.
-func logFarmEfficiencyIdleBots(test *Test, report farmTripleReport) {
+// applyFarmEfficiencyChecks updates the efficiency checks.
+func applyFarmEfficiencyChecks(
+    test *Test, ranked []farmTripleReport, window, ran time.Duration,
+) []string {
+    return applyFarmChecks(test, ranked, window, ran,
+        farmEfficiencyTargetAdenaPerHour)
+}
+
+// farmBestTriple returns the label and hourly rate of the best ranked triple.
+func farmBestTriple(ranked []farmTripleReport) (string, float64) {
+    if len(ranked) == 0 {
+        return "", 0
+    }
+
+    return ranked[0].Label, ranked[0].AdenaPerHour
+}
+
+// logFarmIdleBots names the bots of one triple that scored no kill in the
+// window, so a single idle slot stays visible without failing the run.
+func logFarmIdleBots(test *Test, prefix string, report farmTripleReport) {
     for _, bot := range report.Bots {
         if bot.Kills > 0 {
             continue
         }
-        test.appendLog(fmt.Sprintf("farm-efficiency: %s (%s)"+
-            " scored no kill, last cell %s", bot.Account,
+        test.appendLog(fmt.Sprintf("%s: %s (%s)"+
+            " scored no kill, last cell %s", prefix, bot.Account,
             report.Label, bot.LastCell))
     }
 }
 
-// farmEfficiencyVerdictError answers nil when every check held and names the
-// failed checks otherwise.
-func farmEfficiencyVerdictError(broken []string) error {
+// logFarmEfficiencyIdleBots logs the idle bots of the efficiency scenario.
+func logFarmEfficiencyIdleBots(test *Test, report farmTripleReport) {
+    logFarmIdleBots(test, "farm-efficiency", report)
+}
+
+// farmVerdictError answers nil when every check held and names the failed
+// checks otherwise.
+func farmVerdictError(name string, broken []string) error {
     if len(broken) == 0 {
         return nil
     }
 
-    return errors.New("farm efficiency failed: " +
+    return errors.New("farm " + name + " failed: " +
         strings.Join(broken, "; "))
 }
 
-// farmEfficiencyTripleLine renders one triple summary row for the log.
-func farmEfficiencyTripleLine(report farmTripleReport) string {
-    return fmt.Sprintf("farm-efficiency: %s l%d %s party=%t"+
+// farmEfficiencyVerdictError answers the efficiency verdict error.
+func farmEfficiencyVerdictError(broken []string) error {
+    return farmVerdictError("efficiency", broken)
+}
+
+// farmTripleLine renders one triple summary row for the log.
+func farmTripleLine(prefix string, report farmTripleReport) string {
+    return fmt.Sprintf("%s: %s l%d %s party=%t"+
         " pinned=%t - %.0f adena/h (bot %.0f), %d kills, %d deaths,"+
         " %.0f exp/h, ceiling %.0f (capture %.1f%%)",
-        report.Label, report.Level, report.Gear, report.Party,
+        prefix, report.Label, report.Level, report.Gear, report.Party,
         report.Pinned, report.AdenaPerHour, report.AdenaPerHourPerBot,
         report.Kills, report.Deaths, report.ExpPerHour,
         report.CeilingAdenaPerHour, report.CeilingCapture*100)
+}
+
+// logFarmRankedReports logs the ranked summary rows and the idle bots.
+func logFarmRankedReports(
+    test *Test, prefix string, ranked []farmTripleReport,
+) {
+    for i, report := range ranked {
+        test.appendLog(fmt.Sprintf("%s: #%d %s", prefix, i+1,
+            farmTripleLine(prefix, report)))
+        logFarmIdleBots(test, prefix, report)
+    }
 }
 
 // finalizeFarmEfficiency builds the ranked report, updates the checks, writes
@@ -1247,15 +1342,8 @@ func finalizeFarmEfficiency(
             farmEfficiencyTripleReport(triple, bots, ran))
     }
     ranked := rankFarmTriples(reports)
-    for i, report := range ranked {
-        test.appendLog(fmt.Sprintf("farm-efficiency: #%d %s",
-            i+1, farmEfficiencyTripleLine(report)))
-        logFarmEfficiencyIdleBots(test, report)
-    }
-    best := ""
-    if len(ranked) > 0 {
-        best = ranked[0].Label
-    }
+    logFarmRankedReports(test, "farm-efficiency", ranked)
+    best, _ := farmBestTriple(ranked)
     var report farmEfficiencyReport
     report.GeneratedAt = time.Now().UTC().Format(time.RFC3339)
     report.WindowSeconds = ran.Seconds()
@@ -1282,40 +1370,82 @@ func finalizeFarmEfficiency(
     return farmEfficiencyVerdictError(broken)
 }
 
+// farmMatrixScenarioSpec is one scenario run over a farm matrix plan.
+type farmMatrixScenarioSpec struct {
+    Plan     farmMatrixPlan
+    Checks   func() []Check
+    Validate func() error
+    Duration func() time.Duration
+    Finalize func(*Test, []*farmEfficiencyBot, time.Duration,
+        time.Duration) error
+}
+
+// runFarmMatrixScenario resets the temp characters, launches the staggered
+// sessions, waits for every entry, samples the shared window and answers the
+// finalize verdict.
+func runFarmMatrixScenario(
+    ctx context.Context, m *Manager, t *Test,
+    spec farmMatrixScenarioSpec,
+) error {
+    test := t
+    test.setChecks(spec.Checks())
+    if err := spec.Validate(); err != nil {
+        return err
+    }
+    bots, err := prepareFarmMatrix(m, test, spec.Plan)
+    if err != nil {
+        return err
+    }
+    sessionCtx, cancelSession := context.WithCancel(ctx)
+    defer cancelSession()
+    launchFarmMatrix(sessionCtx, m, test, bots, spec.Plan)
+    if err := waitFarmMatrixOnline(ctx, bots, test,
+        spec.Plan.SamplePeriod); err != nil {
+        cancelSession()
+        joinFarmMatrix(bots, spec.Plan.ShutdownGrace,
+            spec.Plan.SamplePeriod)
+
+        return fmt.Errorf("world entry: %w", err)
+    }
+    window := spec.Duration()
+    test.appendLog(fmt.Sprintf("%s: all %d bots are online, the %s"+
+        " window is running", spec.Plan.Prefix, len(bots), window))
+    windowStart := time.Now()
+    deadline := windowStart.Add(window)
+    sampleFarmMatrix(ctx, bots, deadline, spec.Plan.SamplePeriod)
+    ran := time.Since(windowStart)
+    cancelSession()
+    joinFarmMatrix(bots, spec.Plan.ShutdownGrace, spec.Plan.SamplePeriod)
+
+    return spec.Finalize(test, bots, window, ran)
+}
+
+// farmEfficiencyPlan returns the efficiency scenario plan.
+func farmEfficiencyPlan() farmMatrixPlan {
+    return farmMatrixPlan{
+        Prefix:        "farm-efficiency",
+        Triples:       farmEfficiencyTriples,
+        Kit:           farmEfficiencyKit,
+        Stagger:       farmEfficiencyStagger,
+        FarmLevel:     0,
+        SamplePeriod:  farmEfficiencySamplePeriod,
+        ShutdownGrace: farmEfficiencyShutdownGrace,
+    }
+}
+
 // farmEfficiencyScenario runs the 24 bot matrix: resets every temp character,
 // launches the staggered sessions, waits for all 24 entries, samples the shared
 // window, writes the ranked JSON report and answers the five-check verdict.
 func farmEfficiencyScenario(
     ctx context.Context, m *Manager, t *Test,
 ) error {
-    test := t
-    test.setChecks(farmEfficiencyChecks())
-    if err := validateFarmEfficiencyTriples(
-        farmEfficiencyTriples); err != nil {
-        return err
-    }
-    bots, err := prepareFarmEfficiency(m, test)
-    if err != nil {
-        return err
-    }
-    sessionCtx, cancelSession := context.WithCancel(ctx)
-    defer cancelSession()
-    launchFarmEfficiency(sessionCtx, m, test, bots)
-    if err := waitFarmEfficiencyOnline(ctx, bots, test); err != nil {
-        cancelSession()
-        joinFarmEfficiency(bots)
-
-        return fmt.Errorf("world entry: %w", err)
-    }
-    window := farmEfficiencyDuration()
-    test.appendLog(fmt.Sprintf("farm-efficiency: all %d bots are"+
-        " online, the %s window is running", len(bots), window))
-    windowStart := time.Now()
-    deadline := windowStart.Add(window)
-    sampleFarmEfficiency(ctx, bots, deadline)
-    ran := time.Since(windowStart)
-    cancelSession()
-    joinFarmEfficiency(bots)
-
-    return finalizeFarmEfficiency(test, bots, window, ran)
+    return runFarmMatrixScenario(ctx, m, t, farmMatrixScenarioSpec{
+        Plan:   farmEfficiencyPlan(),
+        Checks: farmEfficiencyChecks,
+        Validate: func() error {
+            return validateFarmEfficiencyTriples(farmEfficiencyTriples)
+        },
+        Duration: farmEfficiencyDuration,
+        Finalize: finalizeFarmEfficiency,
+    })
 }

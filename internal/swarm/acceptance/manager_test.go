@@ -66,8 +66,9 @@ func TestDefinitionsAreSane(t *testing.T) {
 }
 
 // TestDefinitionsUseTempAccounts pins the temp account contract: the
-// scenarios own temp1 through temp53 and never collide with the
-// -bots fleet accounts (unittest1, unittest2, ...).
+// scenarios own temp1 through temp233 (the water scenarios hold temp89
+// and temp99) and never collide with the -bots fleet accounts
+// (unittest1, unittest2, ...).
 func TestDefinitionsUseTempAccounts(t *testing.T) {
     for _, def := range Definitions() {
         switch def.Account {
@@ -85,7 +86,25 @@ func TestDefinitionsUseTempAccounts(t *testing.T) {
             "temp30", "temp31", "temp32", "temp33", "temp34", "temp35",
             "temp36", "temp37", "temp38", "temp39", "temp40", "temp41",
             "temp42", "temp43", "temp44", "temp45", "temp46", "temp47",
-            "temp48", "temp49", "temp50", "temp51", "temp52", "temp53":
+            "temp48", "temp49", "temp50", "temp51", "temp52", "temp53",
+            "temp144", "temp145", "temp146", "temp147", "temp148",
+            "temp149", "temp150", "temp151", "temp152", "temp153",
+            "temp154", "temp155", "temp156", "temp157", "temp158",
+            "temp159", "temp160", "temp161", "temp162", "temp163",
+            "temp164", "temp165", "temp166", "temp167", "temp168",
+            "temp169", "temp170", "temp171", "temp172", "temp173",
+            "temp174", "temp175", "temp176", "temp177", "temp178",
+            "temp179", "temp180", "temp181", "temp182", "temp183",
+            "temp184", "temp185", "temp186", "temp187", "temp188",
+            "temp189", "temp190", "temp191", "temp192", "temp193",
+            "temp194", "temp195", "temp196", "temp197", "temp198",
+            "temp199", "temp200", "temp201", "temp202", "temp203",
+            "temp204", "temp205", "temp206", "temp207", "temp208",
+            "temp209", "temp210", "temp211", "temp212", "temp213",
+            "temp214", "temp215", "temp216", "temp217", "temp218",
+            "temp219", "temp220", "temp221", "temp222", "temp223",
+            "temp224", "temp225", "temp226", "temp227", "temp228",
+            "temp229", "temp230", "temp231", "temp232", "temp233":
         default:
             t.Fatalf("scenario %s owns the unexpected account %s",
                 def.ID, def.Account)

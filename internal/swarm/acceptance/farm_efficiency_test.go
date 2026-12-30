@@ -23,7 +23,7 @@ import (
 func TestFarmEfficiencyDefinition(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    def := defs[0]
+    def := defs[1]
     require.Equal(t, farmEfficiencyScenarioID, def.ID)
     require.Equal(t, "temp30", def.Account)
     require.Equal(t, farmEfficiencyTimeout(), def.Timeout)
@@ -328,7 +328,7 @@ func TestFarmEfficiencyKitValidationRejects(t *testing.T) {
 // their cell focus and party followers shift +120 on X and Y around the same
 // cell.
 func TestFarmEfficiencySlots(t *testing.T) {
-    free, err := farmEfficiencySlots(
+    free, err := farmMatrixSlots(
         farmEfficiencyTriples[6], nil)
     require.NoError(t, err)
     require.Len(t, free, 3)
@@ -342,7 +342,7 @@ func TestFarmEfficiencySlots(t *testing.T) {
     }
 
     cells := farmEfficiencyCellIndex()
-    solo, err := farmEfficiencySlots(
+    solo, err := farmMatrixSlots(
         farmEfficiencyTriples[0], nil)
     require.NoError(t, err)
     require.Len(t, solo, 3)
@@ -355,7 +355,7 @@ func TestFarmEfficiencySlots(t *testing.T) {
     }
 
     partyTriple := farmEfficiencyTriples[1]
-    party, err := farmEfficiencySlots(partyTriple, nil)
+    party, err := farmMatrixSlots(partyTriple, nil)
     require.NoError(t, err)
     require.Len(t, party, 3)
     focus := cells[farmEfficiencyL18PartyCell]
@@ -374,7 +374,7 @@ func TestFarmEfficiencySlots(t *testing.T) {
     bad.Cells = [3]string{
         "elven-hex-000", "elven-hex-000", "elven-hex-000",
     }
-    _, err = farmEfficiencySlots(bad, nil)
+    _, err = farmMatrixSlots(bad, nil)
     require.ErrorContains(t, err, "unknown cell")
 }
 
@@ -400,7 +400,7 @@ func TestFarmEfficiencyFreeSpotOutsideCells(t *testing.T) {
 // resolved spawn position and the gain-table vitals.
 func TestFarmEfficiencyReset(t *testing.T) {
     triple := farmEfficiencyTriples[0]
-    slots, err := farmEfficiencySlots(triple, nil)
+    slots, err := farmMatrixSlots(triple, nil)
     require.NoError(t, err)
     reset := farmEfficiencyReset(slots[0], triple)
     gain := elvenFighterVitals[triple.Level-1]
@@ -426,7 +426,7 @@ func TestFarmEfficiencyReset(t *testing.T) {
         "the server stat bonus scales the injected CP")
 
     mid := farmEfficiencyTriples[5]
-    midSlots, err := farmEfficiencySlots(mid, nil)
+    midSlots, err := farmMatrixSlots(mid, nil)
     require.NoError(t, err)
     midReset := farmEfficiencyReset(midSlots[2], mid)
     require.Equal(t, int32(18), midReset.Level)

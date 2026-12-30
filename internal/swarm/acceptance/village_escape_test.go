@@ -41,26 +41,26 @@ func newVillageEscapeBot() *state.Bot {
     return bot
 }
 
-// TestVillageEscapeLeadsTheWebUIList pins the eleventh slot of the
+// TestVillageEscapeLeadsTheWebUIList pins the twelfth slot of the
 // scenario list: the user contract of the 2026-09-14 report - the
 // acceptance test of the refused-click dump shows right behind the
-// ten newest rounds (the farm efficiency matrix, the scroll escape,
-// the city shopping errand, the kite timing probe and the archer
-// fleet audit own the head now, the newest rounds always do) and
-// ahead of every older scenario.
+// eleven newest rounds (the level 20 D-grade matrix, the farm
+// efficiency matrix, the scroll escape, the city shopping errand,
+// the kite timing probe and the archer fleet audit own the head now,
+// the newest rounds always do) and ahead of every older scenario.
 func TestVillageEscapeLeadsTheWebUIList(t *testing.T) {
     defs := Definitions()
     require.NotEmpty(t, defs)
-    require.Equal(t, "village-escape", defs[10].ID,
-        "the village escape scenario owns the eleventh list slot")
-    require.Equal(t, escapeAccount, defs[10].Account)
-    require.Equal(t, villageEscapeTimeout, defs[10].Timeout)
-    require.NotNil(t, defs[10].Scenario)
+    require.Equal(t, "village-escape", defs[11].ID,
+        "the village escape scenario owns the twelfth list slot")
+    require.Equal(t, escapeAccount, defs[11].Account)
+    require.Equal(t, villageEscapeTimeout, defs[11].Timeout)
+    require.NotNil(t, defs[11].Scenario)
     for _, needle := range []string{
         "45768 49848 -3056", "level 15", "Brandish",
         "1312 adena", "two minutes", "3000+ units",
     } {
-        require.Contains(t, defs[10].Description, needle)
+        require.Contains(t, defs[11].Description, needle)
     }
 }
 
